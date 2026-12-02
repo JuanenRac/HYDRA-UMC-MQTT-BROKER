@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.2.3] - The README gives the right number of test files
 
 - **The README gives the right number of test files** and says that the sign-in of a connection is optional outside production.
 
