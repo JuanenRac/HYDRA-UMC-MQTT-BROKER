@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+- **More tests for the password command, the byte counters and the mDNS adapter, and a floor for the coverage:** the command that hashes a password is run with the output and the exit replaced (it refuses fewer than twelve characters with one line and never prints the password, and what it prints is accepted by the broker), the byte counters are checked for an error followed by a close, an error alone and several sockets, and the adapter of the mDNS package is checked against a recorder. The coverage job now fails under 85 % of lines, below the 86.7 % measured on main.
+
 ## [0.2.3] - The README gives the right number of test files
 
 - **The README gives the right number of test files** and says that the sign-in of a connection is optional outside production.
