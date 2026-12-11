@@ -27,6 +27,7 @@ import { readFileSync } from "node:fs";
 import { Duplex } from "node:stream";
 import { Aedes, type Client, type AedesPublishPacket } from "aedes";
 import { WebSocketServer, type WebSocket } from "ws";
+import { guardServer } from "./hostGuard.js";
 import { readPackageVersion } from "./version.js";
 import { type AclRule, isPublishAllowed, isSubscribeAllowed, parseAclConfig } from "./acl.js";
 import {
@@ -612,6 +613,7 @@ export async function buildBroker(
       res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
       res.end("not found\n");
     });
+    guardServer(metricsServer, metricsHost, false);
     metricsServer.listen(metricsPort, metricsHost);
   }
 

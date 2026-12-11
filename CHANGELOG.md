@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+- **A web page can no longer use this service through the browser of its own machine:** with no token configured, a page opened on the same computer could point its domain at 127.0.0.1 (DNS rebinding) and reach the HTTP API. While the service listens on loopback with no token, a request whose `Host` or `Origin` header does not name this machine now gets `421`; `HYDRA_UMC_MQTT_BROKER_ALLOWED_HOSTS` lists other names to accept (comma separated). A service with a token is not affected.
+
 - **More tests for the password command, the byte counters and the mDNS adapter, and a floor for the coverage:** the command that hashes a password is run with the output and the exit replaced (it refuses fewer than twelve characters with one line and never prints the password, and what it prints is accepted by the broker), the byte counters are checked for an error followed by a close, an error alone and several sockets, and the adapter of the mDNS package is checked against a recorder. The coverage job now fails under 85 % of lines, below the 86.7 % measured on main.
 
 ## [0.2.3] - The README gives the right number of test files
