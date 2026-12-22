@@ -42,9 +42,35 @@ describe("resolveServicePort limits", () => {
     for (const bad of ["1.5", "NaN", "Infinity", "80 80", "8o"]) expect(env(bad).source, bad).toBe("default");
   });
 
-  it("tolerates surrounding spaces but treats blank as unset", () => {
-    expect(env(" 8080 ").port).toBe(8080);
-    expect(env("   ").source).toBe("default");
+  it("treats blank as unset and refuses surrounding spaces and line breaks", () => {
+    for (const bad of ["", "   ", " 80", "80 ", " 8080 ", "80\n", "\n80", "80\r\n", "80\t"]) {
+      expect(env(bad).source, JSON.stringify(bad)).toBe("default");
+    }
+  });
+
+  it("refuses hexadecimal, octal, binary, exponent and signed forms", () => {
+    for (const bad of ["0x50", "0X50", "0o120", "0b1010000", "1e2", "8e1", "+80", "-80", "+0", "80.", ".5", "8_0"]) {
+      expect(env(bad).source, bad).toBe("default");
+    }
+  });
+
+  it("refuses non-ASCII digits and spaces", () => {
+    for (const bad of ["８０", "٨٠", "８０８０", "80\u00a0", "\u200b80", "80\u2028"]) {
+      expect(env(bad).source, JSON.stringify(bad)).toBe("default");
+    }
+  });
+
+  it("refuses over-long digit strings and takes plain decimal with leading zeros", () => {
+    expect(env("000065536").source).toBe("default");
+    expect(env("123456").source).toBe("default");
+    expect(env("080").port).toBe(80);
+    expect(env("00080").port).toBe(80);
+  });
+
+  it("applies the same strictness to the shared PORT", () => {
+    for (const bad of ["0x50", "+80", " 80", "80\n"]) {
+      expect(resolveServicePort({ PORT: bad }, "X_PORT", 9)).toEqual({ port: 9, source: "default" });
+    }
   });
 
   it("names the variable in the warning when the shared PORT is used", () => {

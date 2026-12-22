@@ -18,9 +18,12 @@ export interface ResolvedPort {
 }
 
 function parsePort(raw: string | undefined): number | undefined {
-  if (raw === undefined || raw.trim() === "") return undefined;
+  // Only ASCII decimal digits: Number() would also take "0x50", "0o120", "1e2",
+  // "+80", " 80 " or "80\n". The explicit class avoids \d and the $ anchor,
+  // which a final line break can slip past.
+  if (raw === undefined || !/^[0-9]{1,5}$/.test(raw)) return undefined;
   const value = Number(raw);
-  return Number.isInteger(value) && value > 0 && value < 65536 ? value : undefined;
+  return value > 0 && value < 65536 ? value : undefined;
 }
 
 export function resolveServicePort(
