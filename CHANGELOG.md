@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Added
+
+- Deterministic boundary and failure tests for the port parsing, the command-envelope time window, its shape checks and the validation of its options (`tests/limits-edges.test.ts`).
+
 ### Changed
 
 - The lock of the shared tools records the current text of `tools/status_lights.py` and `tools/universal_readme_check.py`.
