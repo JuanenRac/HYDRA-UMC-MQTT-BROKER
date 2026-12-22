@@ -18,14 +18,14 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 or later">
   <img src="https://img.shields.io/badge/Protocol-MQTT%203.1.1-orange.svg" alt="Protocol">
   <img src="https://img.shields.io/badge/Feature-Pub%20%2F%20Sub%20Telemetry-blue.svg" alt="Feature">
-  <img src="https://img.shields.io/badge/Tests-326%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-330%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.2.6-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-functional-0F6CBD.svg" alt="Maturity">
 </p>
 
 ---
 
-**Ehrlichkeitscheck - was heute wirklich läuft:** der Broker-Transport (`src/server.ts`), die Topic-ACL (`src/acl.ts`) und die CONNECT-Authentifizierung (`src/auth.ts`) sind real und getestet (326 bestandene Tests in 23 Dateien), und `tsc --noEmit` ist sauber. Das sind keine isolierten Unit-Tests gegen simulierte Interna - `tests/server.test.ts` verbindet eine echte `mqtt`-Client-Bibliothek über einen echten TCP-Socket mit einem echten laufenden Aedes-Broker, und genau so wurde ein echter Bug tatsächlich gefunden (der übersprungene `broker.listen()`-Schritt von Aedes 1.x, der jedes CONNECT stillschweigend hängen ließ). Der MQTT-über-WebSocket-Listener und die Payload-Größenbegrenzung funktionieren genauso: real, optional und broker-getestet. Die `hydra/swarm/...`-Topics veröffentlicht die MQTT-Bridge von HYDRA-UMC-SERVER (standardmäßig aus; ihr `docs/MQTT_BRIDGE.md`), die `hydra/bridges/<name>/...`-Topics die 5 externen Maschinen-Bridges; `tests/discovery-broker.test.ts` lässt die Swarm-Topics unter der vorgeschlagenen ACL gegen einen echten Broker laufen. Die mDNS-Ankündigung und die Home-Assistant-Konfigurationen der Bridges sind real, aber optional und standardmäßig aus (`MQTT_MDNS=1`, `MQTT_HOME_ASSISTANT=1`); sie werden mit einem echten Broker und einem simulierten Netz geprüft, nicht in einem echten Netz mit Multicast oder mit einem echten Home Assistant. Siehe `CHANGELOG.md` für das, was bisher genau ausgeliefert wurde.
+**Ehrlichkeitscheck - was heute wirklich läuft:** der Broker-Transport (`src/server.ts`), die Topic-ACL (`src/acl.ts`) und die CONNECT-Authentifizierung (`src/auth.ts`) sind real und getestet (330 bestandene Tests in 23 Dateien), und `tsc --noEmit` ist sauber. Das sind keine isolierten Unit-Tests gegen simulierte Interna - `tests/server.test.ts` verbindet eine echte `mqtt`-Client-Bibliothek über einen echten TCP-Socket mit einem echten laufenden Aedes-Broker, und genau so wurde ein echter Bug tatsächlich gefunden (der übersprungene `broker.listen()`-Schritt von Aedes 1.x, der jedes CONNECT stillschweigend hängen ließ). Der MQTT-über-WebSocket-Listener und die Payload-Größenbegrenzung funktionieren genauso: real, optional und broker-getestet. Die `hydra/swarm/...`-Topics veröffentlicht die MQTT-Bridge von HYDRA-UMC-SERVER (standardmäßig aus; ihr `docs/MQTT_BRIDGE.md`), die `hydra/bridges/<name>/...`-Topics die 5 externen Maschinen-Bridges; `tests/discovery-broker.test.ts` lässt die Swarm-Topics unter der vorgeschlagenen ACL gegen einen echten Broker laufen. Die mDNS-Ankündigung und die Home-Assistant-Konfigurationen der Bridges sind real, aber optional und standardmäßig aus (`MQTT_MDNS=1`, `MQTT_HOME_ASSISTANT=1`); sie werden mit einem echten Broker und einem simulierten Netz geprüft, nicht in einem echten Netz mit Multicast oder mit einem echten Home Assistant. Siehe `CHANGELOG.md` für das, was bisher genau ausgeliefert wurde.
 
 ---
 
@@ -146,7 +146,7 @@ npm start
 
 ## 🧪 Tests
 
-326 automatische Tests laufen mit `npm test`. Sie brauchen weder Hardware noch etwas außerhalb dieses Rechners.
+330 automatische Tests laufen mit `npm test`. Sie brauchen weder Hardware noch etwas außerhalb dieses Rechners.
 
 Die CI führt `HYDRA_UMC_CI=1 python tools/ci_validate.py` aus; das prüft das Manifest, die Dokumente, die acht READMEs und die Bilder.
 
