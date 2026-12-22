@@ -2,7 +2,7 @@
 
 All notable changes to this project are documented here.
 
-## [Unreleased]
+## [0.2.6] - Strict listen port and boundary tests
 
 ### Fixed
 
