@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The listen port (`HYDRA_UMC_BROKER_PORT` and the shared `PORT`) must now be plain ASCII decimal digits in the range 1 to 65535. Forms that `Number()` used to take as a port (hexadecimal `0x50`, octal `0o120`, exponent `1e2`, a sign, surrounding spaces or a trailing line break) are refused and the default port is used instead; the boundary tests cover them.
+
 ### Changed
 
 - The README files in the eight languages state the current number of automated tests, 326.
