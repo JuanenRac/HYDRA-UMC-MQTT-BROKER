@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased]
+
+- README (eight languages): the deployment row says the broker is used for real by its maintainer.
+
 ## [0.2.6] - Strict listen port and boundary tests
 
 ### Fixed
