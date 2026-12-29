@@ -129,6 +129,16 @@ flowchart TD
 * **Pourquoi la configuration de l'ACL/limite de payload réside dans des variables d'environnement (`MQTT_ACL_JSON`/`MAX_PAYLOAD_BYTES`), pas dans un fichier de configuration.** Cela correspond à la convention `PORT` déjà existante de ce projet (voir `.env.example`) et à la façon dont il est réellement déployé (environnement systemd/Docker, pas un fichier monté) - `parseAclConfig()` fait échouer le démarrage de manière bruyante en cas de JSON malformé plutôt que de s'exécuter silencieusement sans protection.
 * **Pourquoi ce broker parle MQTT 3.1.1, pas MQTT v5.** `aedes@1.1.1` (la dépendance figée) n'implémente que MQTT 3.1/3.1.1 - vérifié en conditions réelles en connectant un vrai client `mqtt` avec `protocolVersion: 5`, que le broker refuse activement (`Connection refused: Unacceptable protocol version`), et confirmé par la propre documentation amont d'Aedes (le support MQTT 5.0 vit sur une branche séparée, non publiée). Chaque client de cet écosystème (les bridges `mqtt_transport.py`, `Vda5050Publisher`, les propres tests de ce dépôt) ne négocie déjà que la version 3.1.1, donc ceci est une correction de documentation, pas un changement de comportement.
 
+## 🖼️ Captures d'écran
+
+Capturées sur un banc d'essai avec des données d'exemple fictives et sans installation réelle derrière.
+
+<p align="center">
+  <img src="images/screenshots/broker.png" alt="Le courtier en fonctionnement" width="100%">
+</p>
+
+<p align="center"><em>Un client local publie et reçoit un message de test ; le courtier journalise la connexion et expose ses métriques.</em></p>
+
 ## ⚙️ Configuration
 
 Le port d'écoute est lu d'abord dans `HYDRA_UMC_BROKER_PORT`. Le `PORT` partagé reste valable en dernier recours et affiche un avertissement, de sorte qu'un fichier d'environnement partagé par plusieurs services ne puisse pas placer le broker sur le port d'un autre service par accident.
@@ -199,7 +209,7 @@ HYDRA-UMC-MQTT-BROKER/
 ├── src/                       Code source (Node/TypeScript - Broker, Pont, Sécurité)
 ├── tests/                     Suite Vitest - ACL, authentification et comportement broker/pont
 ├── docs/                      Documentation et catalogue de sujets
-├── images/                    Médias et diagrammes
+├── images/                    Bannière et captures du README
 ├── scripts/                   Scripts utilitaires (bump-version.mjs)
 ├── tools/                     ci_validate.py - validation manifest/CHANGELOG/docs utilisée par la CI
 ├── .github/                   workflow de CI et modèles de tickets

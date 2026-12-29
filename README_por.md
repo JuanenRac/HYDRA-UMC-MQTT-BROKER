@@ -129,6 +129,16 @@ flowchart TD
 * **Porque a configuração de ACL/limite de payload vive em variáveis de ambiente (`MQTT_ACL_JSON`/`MAX_PAYLOAD_BYTES`) e não num ficheiro de configuração.** Corresponde à convenção `PORT` já existente neste projeto (veja `.env.example`) e a como é realmente implantado (ambiente systemd/Docker, não um ficheiro montado) - o `parseAclConfig()` faz o arranque falhar de forma audível com JSON malformado em vez de correr em silêncio sem proteção.
 * **Porque este broker fala MQTT 3.1.1 e não MQTT v5.** O `aedes@1.1.1` (a dependência fixada) só implementa MQTT 3.1/3.1.1 - verificado em direto ligando um cliente `mqtt` real com `protocolVersion: 5`, que o broker recusa ativamente (`Connection refused: Unacceptable protocol version`), e confirmado na documentação oficial do próprio Aedes (o suporte a MQTT 5.0 vive num ramo separado e por publicar). Todos os clientes deste ecossistema (as pontes `mqtt_transport.py`, o `Vda5050Publisher`, os próprios testes deste repositório) só negoceiam já a 3.1.1, pelo que é uma correção de documentação, não uma mudança de comportamento.
 
+## 🖼️ Capturas de ecrã
+
+Capturadas numa bancada de testes com dados de exemplo inventados e sem qualquer instalação real por trás.
+
+<p align="center">
+  <img src="images/screenshots/broker.png" alt="O broker em funcionamento" width="100%">
+</p>
+
+<p align="center"><em>Um cliente local publica e recebe uma mensagem de teste, e o broker regista a ligação e expõe as métricas.</em></p>
+
 ## ⚙️ Configuração
 
 A porta de escuta é lida primeiro de `HYDRA_UMC_BROKER_PORT`. O `PORT` partilhado continua a valer como último recurso e mostra um aviso, para que um ficheiro de ambiente partilhado por vários serviços não possa pôr o broker na porta de outro serviço por acidente.
@@ -195,7 +205,7 @@ HYDRA-UMC-MQTT-BROKER/
 ├── src/                       Código-fonte (Node/TypeScript - Broker, Ponte, Segurança)
 ├── tests/                     Suite Vitest - ACL, autenticação e comportamento de broker/ponte
 ├── docs/                      Documentação e catálogo de tópicos
-├── images/                    Multimédia e diagramas
+├── images/                    Banner e capturas do README
 ├── scripts/                   Scripts utilitários (bump-version.mjs)
 ├── tools/                     ci_validate.py - validação de manifesto/CHANGELOG/docs usada pelo CI
 ├── .github/                   fluxo de CI e modelos de problemas

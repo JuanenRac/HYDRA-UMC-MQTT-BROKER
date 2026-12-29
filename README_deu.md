@@ -129,6 +129,16 @@ flowchart TD
 * **Warum die ACL-/Payload-Limit-Konfiguration in Umgebungsvariablen (`MQTT_ACL_JSON`/`MAX_PAYLOAD_BYTES`) liegt, nicht in einer Konfigurationsdatei.** Entspricht der bereits bestehenden `PORT`-Konvention dieses Projekts (siehe `.env.example`) und der Art, wie es tatsächlich bereitgestellt wird (systemd-/Docker-Umgebung, keine eingebundene Datei) - `parseAclConfig()` lässt den Start bei fehlerhaftem JSON laut fehlschlagen, statt still ungeschützt weiterzulaufen.
 * **Warum dieser Broker MQTT 3.1.1 spricht, nicht MQTT v5.** `aedes@1.1.1` (die fixierte Abhängigkeit) implementiert nur MQTT 3.1/3.1.1 - live verifiziert durch Verbinden eines echten `mqtt`-Clients mit `protocolVersion: 5`, was der Broker aktiv verweigert (`Connection refused: Unacceptable protocol version`), und bestätigt durch Aedes' eigene Upstream-Dokumentation (MQTT-5.0-Unterstützung lebt auf einem separaten, unveröffentlichten Branch). Jeder Client in diesem Ökosystem (die `mqtt_transport.py`-Bridges, `Vda5050Publisher`, die eigenen Tests dieses Repos) handelt ohnehin schon nur 3.1.1 aus - das ist also eine Dokumentationskorrektur, keine Verhaltensänderung.
 
+## 🖼️ Screenshots
+
+Aufgenommen auf einem Prüfstand mit erfundenen Beispieldaten und ohne eine echte Anlage dahinter.
+
+<p align="center">
+  <img src="images/screenshots/broker.png" alt="Der Broker im Betrieb" width="100%">
+</p>
+
+<p align="center"><em>Ein lokaler Client veröffentlicht und empfängt eine Testnachricht; der Broker protokolliert die Verbindung und stellt Metriken bereit.</em></p>
+
 ## ⚙️ Konfiguration
 
 Der Listen-Port wird zuerst aus `HYDRA_UMC_BROKER_PORT` gelesen. Das gemeinsame `PORT` gilt weiter als letzter Ausweg und gibt eine Warnung aus, damit eine von mehreren Diensten geteilte Umgebungsdatei den Broker nicht versehentlich auf den Port eines anderen Dienstes legt.
@@ -200,7 +210,7 @@ HYDRA-UMC-MQTT-BROKER/
 ├── src/                       Quellcode (Node/TypeScript - Broker, Bridge, Sicherheit)
 ├── tests/                     Vitest-Suite - ACL, Authentifizierung und Broker-/Bridge-Verhalten
 ├── docs/                      Dokumentation und Topic-Katalog
-├── images/                    Medien und Diagramme
+├── images/                    README-Banner und Screenshots
 ├── scripts/                   Utility-Skripte (bump-version.mjs)
 ├── tools/                     ci_validate.py - Manifest-/CHANGELOG-/Doku-Validierung, von der CI genutzt
 ├── .github/                   CI-Workflow und Issue-Vorlagen

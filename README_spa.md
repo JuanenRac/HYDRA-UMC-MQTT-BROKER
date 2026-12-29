@@ -129,6 +129,16 @@ flowchart TD
 * **Por qué la configuración de la ACL/límite de payload vive en variables de entorno (`MQTT_ACL_JSON`/`MAX_PAYLOAD_BYTES`), no en un archivo de configuración.** Coincide con la convención existente de `PORT` en este proyecto (ver `.env.example`) y con cómo se despliega realmente (entorno systemd/Docker, no un archivo montado) - `parseAclConfig()` falla el arranque de forma ruidosa ante un JSON malformado en vez de ejecutarse en silencio sin protección.
 * **Por qué este broker habla MQTT 3.1.1, no MQTT v5.** `aedes@1.1.1` (la dependencia fijada) solo implementa MQTT 3.1/3.1.1 - verificado en vivo conectando un cliente `mqtt` real con `protocolVersion: 5`, que el broker rechaza activamente (`Connection refused: Unacceptable protocol version`), y confirmado contra la propia documentación upstream de Aedes (el soporte de MQTT 5.0 vive en una rama separada, no publicada). Todos los clientes de este ecosistema (los bridges `mqtt_transport.py`, `Vda5050Publisher`, los propios tests de este repo) ya negocian solo 3.1.1, así que esto es una corrección de documentación, no un cambio de comportamiento.
 
+## 🖼️ Capturas de pantalla
+
+Capturadas en un banco de pruebas con datos de ejemplo inventados y sin ninguna instalación real detrás.
+
+<p align="center">
+  <img src="images/screenshots/broker.png" alt="El broker en marcha" width="100%">
+</p>
+
+<p align="center"><em>Un cliente local publica y recibe un mensaje de prueba, y el broker anota la conexión y expone sus métricas.</em></p>
+
 ## ⚙️ Configuración
 
 El puerto de escucha se lee primero de `HYDRA_UMC_BROKER_PORT`. El `PORT` compartido sigue valiendo como último recurso y avisa por consola, de modo que un fichero de entorno compartido por varios servicios no pueda poner el broker en el puerto de otro servicio por accidente.
@@ -199,7 +209,7 @@ HYDRA-UMC-MQTT-BROKER/
 ├── src/                       Código fuente (Node/TypeScript - Broker, Puente, Seguridad)
 ├── tests/                     Suite Vitest - ACL, autenticación y comportamiento de broker/puente
 ├── docs/                      Documentación y catálogo de tópicos
-├── images/                    Medios y diagramas
+├── images/                    Banner y capturas del README
 ├── scripts/                   Scripts de utilidad (bump-version.mjs)
 ├── tools/                     ci_validate.py - validación de manifest/CHANGELOG/docs usada por la CI
 ├── .github/                   flujo de CI y plantillas de incidencias
