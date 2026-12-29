@@ -133,6 +133,16 @@ flowchart TD
 * **ACL/ペイロード制限の設定が、設定ファイルではなく環境変数（`MQTT_ACL_JSON`/`MAX_PAYLOAD_BYTES`）にある理由。** これは本プロジェクトの既存の `PORT` の慣例（`.env.example` を参照）や、実際のデプロイ方法（マウントされたファイルではなく、systemd/Docker の環境変数）に一致しています——`parseAclConfig()` は、不正な形式の JSON に対して静かに無防備なまま起動するのではなく、起動時に大きな失敗として検出します。
 * **このブローカーが MQTT v5 ではなく MQTT 3.1.1 を話す理由。** `aedes@1.1.1`(固定された依存関係)は MQTT 3.1/3.1.1 のみを実装しています——実際に `protocolVersion: 5` を指定した本物の `mqtt` クライアントを接続して検証したところ、ブローカーは能動的にこれを拒否しました(`Connection refused: Unacceptable protocol version`)。これは Aedes 自身のアップストリームドキュメント(MQTT 5.0 サポートは未リリースの別ブランチにある)とも一致します。このエコシステムのすべてのクライアント(`mqtt_transport.py` 系ブリッジ、`Vda5050Publisher`、本リポジトリ自身のテスト)はすでに 3.1.1 でしかネゴシエートしていないため、これは動作変更ではなくドキュメントの修正です。
 
+## 🖼️ スクリーンショット
+
+テストベンチで架空のサンプルデータを使って撮影したもので、実際の設備は接続されていません。
+
+<p align="center">
+  <img src="images/screenshots/broker.png" alt="稼働中のブローカー" width="100%">
+</p>
+
+<p align="center"><em>ローカルクライアントがテストメッセージを送受信し、ブローカーは接続を記録してメトリクスを公開します。</em></p>
+
 ## ⚙️ 設定
 
 待ち受けポートは、まず `HYDRA_UMC_BROKER_PORT` から読み取ります。共有の `PORT` は最後の手段として引き続き使え、警告を表示します。そのため、複数のサービスで共有する環境ファイルがブローカーを他のサービスのポートへうっかり置くことはありません。
@@ -205,7 +215,7 @@ HYDRA-UMC-MQTT-BROKER/
 ├── src/                       ソースコード（Node/TypeScript —— ブローカー、ブリッジ、セキュリティ）
 ├── tests/                     Vitest スイート —— ACL、認証、ブローカー/ブリッジの動作
 ├── docs/                      ドキュメントとトピックカタログ
-├── images/                    メディアと図表
+├── images/                    README のバナーとスクリーンショット
 ├── scripts/                   ユーティリティスクリプト（bump-version.mjs）
 ├── tools/                     ci_validate.py —— CI が使用する manifest/CHANGELOG/docs の検証
 ├── .github/                   CI ワークフローと Issue テンプレート

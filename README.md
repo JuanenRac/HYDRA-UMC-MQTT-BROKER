@@ -129,6 +129,16 @@ flowchart TD
 * **Why ACL/payload-limit config lives in env vars (`MQTT_ACL_JSON`/`MAX_PAYLOAD_BYTES`), not a config file.** Matches this project's existing `PORT` convention (see `.env.example`) and how it's actually deployed (systemd/Docker environment, not a mounted file) - `parseAclConfig()` fails startup loudly on malformed JSON rather than silently running unprotected.
 * **Why this broker speaks MQTT 3.1.1, not MQTT v5.** `aedes@1.1.1` (the pinned dependency) only implements MQTT 3.1/3.1.1 - verified live by connecting a real `mqtt` client with `protocolVersion: 5`, which the broker actively refuses (`Connection refused: Unacceptable protocol version`), and confirmed against Aedes's own upstream docs (MQTT 5.0 support lives on a separate, unreleased branch). Every client in this ecosystem (`mqtt_transport.py` bridges, `Vda5050Publisher`, this repo's own tests) already only ever negotiates 3.1.1, so this is a documentation correction, not a behavior change.
 
+## 🖼️ Screenshots
+
+Captured on a test bench with made-up sample data and no real installation behind them.
+
+<p align="center">
+  <img src="images/screenshots/broker.png" alt="Broker at work" width="100%">
+</p>
+
+<p align="center"><em>A local client publishes and receives a test message, and the broker logs the connection and exposes its metrics.</em></p>
+
 ## ⚙️ Configuration
 
 The listen port is read from `HYDRA_UMC_BROKER_PORT` first. The shared `PORT` still works as a last resort and prints a warning, so an environment file shared by several services cannot put the broker on another service's port by accident.
@@ -199,7 +209,7 @@ HYDRA-UMC-MQTT-BROKER/
 ├── src/                       Source code (Node/TypeScript - Broker, Bridge, Security)
 ├── tests/                     Vitest suite - ACL, auth, and broker/bridge behavior
 ├── docs/                      Documentation and topic catalog
-├── images/                    Media and diagrams
+├── images/                    README banner and screenshots
 ├── scripts/                   Utility scripts (bump-version.mjs)
 ├── tools/                     ci_validate.py - manifest/CHANGELOG/docs validation used by CI
 ├── .github/                   CI workflow and issue templates

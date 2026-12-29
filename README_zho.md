@@ -132,6 +132,16 @@ flowchart TD
 * **为何 ACL/载荷限制的配置存放在环境变量（`MQTT_ACL_JSON`/`MAX_PAYLOAD_BYTES`）中，而非配置文件里。** 这与本项目现有的 `PORT` 约定保持一致（参见 `.env.example`），也符合其实际部署方式（systemd/Docker 环境，而非挂载文件）——`parseAclConfig()` 在遇到格式错误的 JSON 时会大声地使启动失败，而不是悄悄地在无保护状态下运行。
 * **为何这个 broker 说的是 MQTT 3.1.1，而不是 MQTT v5。** `aedes@1.1.1`（锁定的依赖版本）只实现了 MQTT 3.1/3.1.1——通过实测验证：用真实的 `mqtt` 客户端以 `protocolVersion: 5` 连接时，broker 会主动拒绝（`Connection refused: Unacceptable protocol version`），这也与 Aedes 自身的上游文档一致（MQTT 5.0 支持存在于一个尚未发布的独立分支上）。本生态系统中的每一个客户端（`mqtt_transport.py` 系列桥接、`Vda5050Publisher`、本仓库自己的测试）本来就只协商 3.1.1，因此这只是一次文档修正，而非行为变更。
 
+## 🖼️ 屏幕截图
+
+在测试台上使用虚构的示例数据截取，背后没有真实的安装。
+
+<p align="center">
+  <img src="images/screenshots/broker.png" alt="运行中的代理" width="100%">
+</p>
+
+<p align="center"><em>本地客户端发布并接收一条测试消息，代理记录连接并提供指标。</em></p>
+
 ## ⚙️ 配置
 
 监听端口首先从 `HYDRA_UMC_BROKER_PORT` 读取。共享的 `PORT` 仍可作为最后手段并会打印警告，这样多个服务共用的环境文件就不会意外把代理放到另一个服务的端口上。
@@ -203,7 +213,7 @@ HYDRA-UMC-MQTT-BROKER/
 ├── src/                       源代码（Node/TypeScript —— Broker、桥接、安全）
 ├── tests/                     Vitest 测试套件——ACL、认证与 broker/桥接行为
 ├── docs/                      文档与主题目录
-├── images/                    媒体与图表
+├── images/                    README 横幅和截图
 ├── scripts/                   实用脚本（bump-version.mjs）
 ├── tools/                     ci_validate.py——CI 使用的 manifest/CHANGELOG/docs 校验
 ├── .github/                   CI 工作流和 Issue 模板

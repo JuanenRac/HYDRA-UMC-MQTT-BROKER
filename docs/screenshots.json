@@ -1,0 +1,27 @@
+{
+  "screens": [
+    {
+      "file": "broker.png",
+      "alt": {
+        "en": "Broker at work",
+        "es": "El broker en marcha",
+        "fr": "Le courtier en fonctionnement",
+        "it": "Il broker in funzione",
+        "de": "Der Broker im Betrieb",
+        "zh": "运行中的代理",
+        "ja": "稼働中のブローカー",
+        "pt": "O broker em funcionamento"
+      },
+      "caption": {
+        "en": "A local client publishes and receives a test message, and the broker logs the connection and exposes its metrics.",
+        "es": "Un cliente local publica y recibe un mensaje de prueba, y el broker anota la conexión y expone sus métricas.",
+        "fr": "Un client local publie et reçoit un message de test ; le courtier journalise la connexion et expose ses métriques.",
+        "it": "Un client locale pubblica e riceve un messaggio di prova, e il broker registra la connessione ed espone le metriche.",
+        "de": "Ein lokaler Client veröffentlicht und empfängt eine Testnachricht; der Broker protokolliert die Verbindung und stellt Metriken bereit.",
+        "zh": "本地客户端发布并接收一条测试消息，代理记录连接并提供指标。",
+        "ja": "ローカルクライアントがテストメッセージを送受信し、ブローカーは接続を記録してメトリクスを公開します。",
+        "pt": "Um cliente local publica e recebe uma mensagem de teste, e o broker regista a ligação e expõe as métricas."
+      }
+    }
+  ]
+}
