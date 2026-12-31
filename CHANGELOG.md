@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A retained global stop is no longer erased after 24 hours:** the safety topics (`hydra/swarm/safety/`) do not expire. `MQTT_RETAINED_TTL_KEEP` changes the list.
+
 ### Added
 
 - A screenshot in the README, in the eight languages, from a real run with made-up sample data.

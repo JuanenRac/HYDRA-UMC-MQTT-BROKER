@@ -111,6 +111,34 @@ describe("real retained-message expiry over a real broker/client", () => {
     expect(await subscribeAndWaitForMessage(subscriber, "hydra/last-command")).toBe("second");
   });
 
+  it("a retained global stop is kept past the TTL", async () => {
+    const TTL_MS = 150;
+    const built = await buildBroker(TEST_PORT, { retainedTtlMs: TTL_MS });
+    broker = built.broker;
+    server = built.server;
+
+    const publisher = await connectClient("publisher-stop");
+    await publishRetained(publisher, "hydra/swarm/safety/estop", "SAFE_STOP");
+    await new Promise((resolve) => setTimeout(resolve, TTL_MS * 3));
+
+    const subscriber = await connectClient("subscriber-stop");
+    expect(await subscribeAndWaitForMessage(subscriber, "hydra/swarm/safety/estop")).toBe("SAFE_STOP");
+  });
+
+  it("an empty list of kept prefixes expires the safety topics too", async () => {
+    const TTL_MS = 150;
+    const built = await buildBroker(TEST_PORT, { retainedTtlMs: TTL_MS, retainedTtlKeep: [] });
+    broker = built.broker;
+    server = built.server;
+
+    const publisher = await connectClient("publisher-all");
+    await publishRetained(publisher, "hydra/swarm/safety/estop", "SAFE_STOP");
+    await new Promise((resolve) => setTimeout(resolve, TTL_MS * 3));
+
+    const subscriber = await connectClient("subscriber-all");
+    expect(await subscribeAndWaitForMessage(subscriber, "hydra/swarm/safety/estop")).toBeNull();
+  });
+
   it("retainedTtlMs is opt-in - a retained message never expires without it", async () => {
     const built = await buildBroker(TEST_PORT, {});
     broker = built.broker;

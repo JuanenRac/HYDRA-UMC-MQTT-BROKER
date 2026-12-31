@@ -41,7 +41,8 @@ failing as the MQTT will if it disappears). An MQTT connection has one will, so 
 (it clears the retained message an earlier run left there). One subscription to `hydra/bridges/+/health` gives the state of every
 bridge. The ACL must let the bridge publish on its own health topic and let the server and the dashboard subscribe to
 `hydra/bridges/+/health`; a retained message on this topic is expired by `MQTT_RETAINED_TTL_MS` like any other, so a bridge
-that has the health topic on republishes it more often than the TTL.
+that has the health topic on republishes it more often than the TTL. The safety topics (`hydra/swarm/safety/`, where the global stop is announced)
+are kept: they do not expire unless `MQTT_RETAINED_TTL_KEEP` says otherwise.
 
 Nobody in this repository publishes the `cmd/` topics: a command comes
 from whichever client (a dashboard, an orchestrator, `mosquitto_pub`)
