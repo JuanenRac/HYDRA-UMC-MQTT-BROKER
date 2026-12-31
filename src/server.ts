@@ -41,6 +41,9 @@ import { BridgeDiscovery, DiscoveryConfigError, loadBonjourPublisher, mdnsServic
 import { type CommandEnvelopeOptions, commandEnvelopeProblem, validateCommandEnvelopeOptions } from "./commands.js";
 import { resolveServicePort } from "./portConfig.js";
 
+// the state in force of a global stop: it is published once, and a bridge that starts days later still has to hear it
+const DEFAULT_RETAINED_TTL_KEEP: readonly string[] = ["hydra/swarm/safety/"];
+
 // 1883 is the IANA-registered plain-MQTT port (8883 is the TLS variant) -
 // kept as the default here so any off-the-shelf MQTT client (mosquitto_sub,
 // Home Assistant, MQTT Explorer, ...) can point at this broker with zero
@@ -90,6 +93,9 @@ export interface BuildBrokerOptions {
    * forever. Omitted (the default) means unlimited retained lifetime,
    * exactly as before this option existed. */
   retainedTtlMs?: number;
+  /** Topic prefixes whose retained message never expires: it is the state in force, and whoever connects later has to receive it. Omitted keeps the safety topics
+   * (`hydra/swarm/safety/`), so that a global stop is not forgotten; `[]` expires every topic. */
+  retainedTtlKeep?: string[];
   /** Opt-in cap on the number of topics that may hold a retained message. A retained PUBLISH on a topic that holds none yet is refused once the cap is reached; a new value for a topic that already holds one, and a clearing (empty) message, are always accepted. Omitted (the default) means no cap, exactly as before this option existed. */
   retainedMaxTopics?: number;
   /** Opt-in: a PUBLISH to `hydra/bridges/<name>/cmd/job` must carry the envelope of a signed command (`issued_at_ms`, `expires_in_ms`, a 64-digit `signature`), must be current and must not be retained, or it is refused before any bridge sees it. The broker does not check the signature (the key is shared by the sender and the bridge only; the bridge does), it only stops what is unsigned, expired, future-dated, too long-lived or retained. Omitted (the default) leaves the command topics as they were; `{}` turns it on with the default limits. */
@@ -465,6 +471,7 @@ export async function buildBroker(
 
   if (options.retainedTtlMs !== undefined) {
     const ttl = options.retainedTtlMs;
+    const keep = options.retainedTtlKeep ?? DEFAULT_RETAINED_TTL_KEEP;
     // Real per-topic "when was this retained state last (re)set" clock -
     // Aedes's own persistence layer tracks retained payloads but not
     // their age, so this is the smallest real addition needed rather
@@ -480,7 +487,7 @@ export async function buildBroker(
         // The broker's OWN clearing publish below also has client===null
         // and an empty payload, so it can never re-arm an entry it just
         // expired.
-        if (client) retainedSetAt.set(packet.topic, Date.now());
+        if (client && !keep.some((prefix) => packet.topic.startsWith(prefix))) retainedSetAt.set(packet.topic, Date.now());
       } else {
         // Cleared (by a real client, or by this same sweep) - nothing
         // left to expire.
@@ -807,6 +814,11 @@ export function loadBrokerOptionsFromEnv(): BuildBrokerOptions {
   } else if (isProduction(process.env)) {
     // A retained command must not be replayed to every future subscriber for ever.
     options.retainedTtlMs = DEFAULT_PRODUCTION_RETAINED_TTL_MS;
+  }
+  if (process.env.MQTT_RETAINED_TTL_KEEP !== undefined) {
+    options.retainedTtlKeep = process.env.MQTT_RETAINED_TTL_KEEP.split(",")
+      .map((prefix) => prefix.trim())
+      .filter((prefix) => prefix !== "");
   }
 
   if (process.env.MQTT_RETAINED_MAX_TOPICS) {
