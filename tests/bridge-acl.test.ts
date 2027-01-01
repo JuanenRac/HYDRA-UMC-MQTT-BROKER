@@ -42,6 +42,21 @@ describe("the ACL element of the server in .env.example", () => {
     }
   });
 
+  it("publishes every stop a bridge answers", () => {
+    for (const topic of ["hydra/bridges/cnc/cmd/feed_hold", "hydra/bridges/printer3d/cmd/emergency_stop", "hydra/bridges/ros2/cmd/safe_stop",
+      "hydra/bridges/droids/cmd/estop"]) {
+      expect(isPublishAllowed(rules(), id, topic)).toBe(true);
+    }
+  });
+
+  it("the example of the bridges gives the droid bridge its own namespace", () => {
+    const text = readFileSync(new URL("../.env.example", import.meta.url), "utf-8");
+    const line = text.split(/\r?\n/).find((l) => l.startsWith("# MQTT_ACL_JSON=[{\"clientIdPrefix\":\"hydra-umc-bridge-cnc\""));
+    const bridges = parseAclConfig(line!.slice(line!.indexOf("=") + 1));
+    expect(isSubscribeAllowed(bridges, "hydra-umc-bridge-droids", "hydra/bridges/droids/cmd/#")).toBe(true);
+    expect(isPublishAllowed(bridges, "hydra-umc-bridge-droids", "hydra/bridges/droids/cmd/estop/result")).toBe(true);
+  });
+
   it("cannot publish the job topic, what a bridge says about itself, or any other verb", () => {
     for (const topic of ["hydra/bridges/cnc/cmd/job", "hydra/bridges/cnc/state", "hydra/bridges/cnc/health", "hydra/bridges/cnc/availability",
       "hydra/bridges/cnc/cmd/home", "hydra/swarm/safety/estop"]) {

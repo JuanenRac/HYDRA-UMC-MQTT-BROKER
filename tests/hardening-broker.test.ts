@@ -57,19 +57,19 @@ describe("retained expiry", () => {
     await start(p, { retainedTtlMs: 300 });
     const publisher = await connect(`mqtt://127.0.0.1:${p}`, { clientId: "ttl-publisher" });
     await new Promise<void>((resolve, reject) =>
-      publisher.publish("hydra/bridges/x/cmd/job", "go", { qos: 1, retain: true }, (e) => (e ? reject(e) : resolve())),
+      publisher.publish("hydra/bridges/x/state", "go", { qos: 1, retain: true }, (e) => (e ? reject(e) : resolve())),
     );
     const subscriber = await connect(`mqtt://127.0.0.1:${p}`, { clientId: "ttl-subscriber" });
     const received: { payload: string; retain: boolean }[] = [];
     subscriber.on("message", (_t, payload, packet) => received.push({ payload: payload.toString(), retain: packet.retain }));
-    await new Promise<void>((resolve) => subscriber.subscribe("hydra/bridges/x/cmd/#", () => resolve()));
+    await new Promise<void>((resolve) => subscriber.subscribe("hydra/bridges/x/#", () => resolve()));
     await sleep(1200); // past the TTL and at least one sweep
     expect(received).toEqual([{ payload: "go", retain: true }]);
 
     const late = await connect(`mqtt://127.0.0.1:${p}`, { clientId: "ttl-late" });
     let lateMessage = false;
     late.on("message", () => (lateMessage = true));
-    await new Promise<void>((resolve) => late.subscribe("hydra/bridges/x/cmd/#", () => resolve()));
+    await new Promise<void>((resolve) => late.subscribe("hydra/bridges/x/#", () => resolve()));
     await sleep(300);
     expect(lateMessage).toBe(false);
   });

@@ -49,8 +49,7 @@ if not defined HYDRA_UMC_VERSION_BUILT set "HYDRA_UMC_VERSION_BUILT=unknown"
 echo       Building v%HYDRA_UMC_VERSION_BUILT% (building never changes the version)
 echo.
 echo.
-call npm install
-call npm install-scripts approve --all
+call npm ci
 
 echo ========================================
 echo  Running the real test suite (vitest)...

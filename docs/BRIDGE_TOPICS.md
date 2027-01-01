@@ -40,25 +40,30 @@ A bridge that has the health topic switched on (`HYDRA_UMC_<NAME>_BRIDGE_HEALTH=
 failing as the MQTT will if it disappears). An MQTT connection has one will, so such a bridge no longer maintains `availability`
 (it clears the retained message an earlier run left there). One subscription to `hydra/bridges/+/health` gives the state of every
 bridge. The ACL must let the bridge publish on its own health topic and let the server and the dashboard subscribe to
-`hydra/bridges/+/health`; a retained message on this topic is expired by `MQTT_RETAINED_TTL_MS` like any other, so a bridge
-that has the health topic on republishes it more often than the TTL. The safety topics (`hydra/swarm/safety/`, where the global stop is announced)
-are kept: they do not expire unless `MQTT_RETAINED_TTL_KEEP` says otherwise.
+`hydra/bridges/+/health`.
+
+Retained messages and time: a production start with no `MQTT_RETAINED_TTL_MS` expires only the command topics, so the
+state, the availability, the health and the settings stay. With `MQTT_RETAINED_TTL_MS` set, every retained message older
+than that expires (`health` included, so republish it more often), except the prefixes of `MQTT_RETAINED_TTL_KEEP`
+(default `hydra/swarm/safety/`, where the global stop is announced).
 
 Nobody in this repository publishes the `cmd/` topics: a command comes
 from whichever client (a dashboard, an orchestrator, `mosquitto_pub`)
 the ACL lets publish there. A bridge never acts on a retained `cmd/`
 message that the broker replays when it subscribes; it answers only
-messages that were published live.
+messages that were published live. The broker refuses a retained command
+before that (`MQTT_ALLOW_RETAINED_COMMANDS=1` accepts it) and closes the
+connection of its publisher.
 
 Bridges that watch their own safeguards also publish **events** on
 `hydra/bridges/<name>/event/<kind>` at QoS 1, not retained (one message
 per change, so a late subscriber does not replay old events).
 
-`HYDRA-UMC-BRIDGE-AMR` (VDA 5050), `-UAV` (MAVLink) and `-DROIDS`
-(a legged robot's own SDK) are not part of this catalog: the AMR bridge
-publishes VDA 5050 topics (`<interface>/<major>/<manufacturer>/<serial>/
-order|instantActions`, outside `hydra/bridges/`), and the other two do not
-use MQTT commands. Give the AMR bridge's client id
+`HYDRA-UMC-BRIDGE-AMR` (VDA 5050) and `-UAV` (MAVLink) are not part of
+this catalog: the AMR bridge publishes VDA 5050 topics
+(`<interface>/<major>/<manufacturer>/<serial>/order|instantActions`,
+outside `hydra/bridges/`), and the UAV bridge takes no MQTT commands.
+`-DROIDS` does (`hydra/bridges/droids/`, see below). Give the AMR bridge's client id
 (`hydra-umc-bridge-amr`) an ACL entry for the VDA 5050 topics of its AGVs.
 
 ### Signed, expiring job commands (opt-in)
@@ -68,7 +73,11 @@ that is not JSON, that is retained, that lacks `issued_at_ms`, `expires_in_ms` o
 expired, that was issued in the future by more than `MQTT_COMMAND_MAX_SKEW_MS` (5000) or that asks to stay valid longer than
 `MQTT_COMMAND_MAX_EXPIRES_MS` (300000). The publisher's connection is closed, as for an ACL refusal. The broker does **not** verify the
 signature: the key is shared by the sender and the bridge only, and the bridge (the shared job intake of the SDK, with signed commands
-switched on in its own service) is the single place that checks it. Off by default, and then the command topics behave as before.
+switched on in its own service) is the single place that checks it. Off by default.
+
+With `MQTT_COMMAND_ENVELOPE_ALL=yes` as well, the same envelope is asked of every other verb of a bridge except the stops and the reads
+(`stop`, `pause`, `feed_hold`, `emergency_stop`, `safe_stop`, `estop`, `hold`, `cancel`, `soft_reset`, `status`, `metrics`, `smema_status`).
+Turn it on only when every publisher signs them.
 
 ## The shared job gate: `cmd/job`
 
@@ -116,10 +125,22 @@ reached, never what it can do.
 | `cmd/feed_hold` | -> bridge | (empty) | GRBL real-time feed hold (`!`) |
 | `cmd/soft_reset` | -> bridge | (empty) | GRBL real-time soft reset (`Ctrl-X`) |
 | `cmd/cycle_start_resume` | -> bridge | (empty) | GRBL real-time cycle start/resume (`~`), only from `HOLDING` |
+| `cmd/pause`, `cmd/stop`, `cmd/resume`, `cmd/start` | -> bridge | (empty) | the common job verbs of the gateway, each answered by the bridge |
+| `cmd/reset_rearm` | -> bridge | `{"confirm": "REARM"}` | the reset that clears an alarm or a door, gated |
 | `mtconnect` | bridge -> broker, retained | MTConnect observations (`avail`, `execution`, `estop`, `door`, `spindle_speed`, `path_feedrate`, ...) | only when switched on with `HYDRA_UMC_CNC_MTCONNECT=1` |
 
 Never streams a G-code program - LinuxCNC or the native controller keeps
 all real-time trajectory, limits, spindle and safety authority.
+
+### `hydra/bridges/droids/*`
+
+| Topic | Direction | Payload | Real command |
+|---|---|---|---|
+| `state` | bridge -> broker, retained | session, machine state and global stop | - |
+| `cmd/status` | -> bridge | (empty) | publish the state now |
+| `cmd/job` | -> bridge | `BridgeJob` | the shared gate answers; nothing is sent to the robot |
+| `cmd/hold` | -> bridge | (empty) | hold position: always answered, never gated |
+| `cmd/estop` | -> bridge | (empty) | cut the robot (software e-stop) |
 
 ### `hydra/bridges/laser/*`
 

@@ -35,8 +35,7 @@ printf '%s\n' "[1/3] Reading the project version (building never changes it)..."
 HYDRA_UMC_VERSION_BUILT="$(python3 -c 'import json, pathlib, sys; print(json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))["version"])' "$(dirname "$0")/hydra-umc.project.json")"
 printf '%s\n' "      Building v${HYDRA_UMC_VERSION_BUILT:-unknown} (building never changes the version)"
 echo
-npm install
-npm install-scripts approve --all
+npm ci
 
 echo "========================================"
 echo " Running the real test suite (vitest)... "

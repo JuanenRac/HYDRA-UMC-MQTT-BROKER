@@ -18,14 +18,14 @@ GPL-3.0-or-later - see LICENSE
   <img src="https://img.shields.io/badge/License-GPL%203.0--or--later-blue.svg" alt="GPL 3.0 or later">
   <img src="https://img.shields.io/badge/Protocol-MQTT%203.1.1-orange.svg" alt="Protocol">
   <img src="https://img.shields.io/badge/Feature-Pub%20%2F%20Sub%20Telemetry-blue.svg" alt="Feature">
-  <img src="https://img.shields.io/badge/Tests-330%20passing-2ea44f.svg" alt="Tests">
+  <img src="https://img.shields.io/badge/Tests-339%20passing-2ea44f.svg" alt="Tests">
   <img src="https://img.shields.io/badge/Version-0.2.6-0f6cbd.svg" alt="Version">
   <img src="https://img.shields.io/badge/Maturity-functional-0F6CBD.svg" alt="Maturity">
 </p>
 
 ---
 
-**Controllo di onestà - cosa funziona davvero oggi:** il trasporto del broker (`src/server.ts`), l'ACL dei topic (`src/acl.ts`), e l'autenticazione CONNECT (`src/auth.ts`) sono reali e testati (330 test superati in 23 file), e `tsc --noEmit` è pulito. Non sono test unitari isolati contro interni simulati - `tests/server.test.ts` collega una vera libreria client `mqtt` tramite un vero socket TCP a un vero broker Aedes in esecuzione, ed è così che è stato trovato un vero bug (il passaggio `broker.listen()` di Aedes 1.x saltato, bloccando silenziosamente ogni CONNECT). Il listener MQTT-su-WebSocket e il limite di dimensione del payload funzionano allo stesso modo: reali, opzionali e testati contro il broker. I topic `hydra/swarm/...` sono pubblicati dal bridge MQTT di HYDRA-UMC-SERVER (disattivato di default; il suo `docs/MQTT_BRIDGE.md`) e i topic `hydra/bridges/<name>/...` dai 5 bridge di macchine esterne; `tests/discovery-broker.test.ts` esegue i topic swarm con l'ACL proposta contro un broker reale. L'annuncio mDNS e le configurazioni Home Assistant dei bridge sono reali ma opzionali e disattivate di default (`MQTT_MDNS=1`, `MQTT_HOME_ASSISTANT=1`); sono verificate con un broker reale e una rete simulata, non su una rete reale con multicast né con un Home Assistant reale. Vedi `CHANGELOG.md` per ciò che è stato consegnato esattamente finora.
+**Controllo di onestà - cosa funziona davvero oggi:** il trasporto del broker (`src/server.ts`), l'ACL dei topic (`src/acl.ts`), e l'autenticazione CONNECT (`src/auth.ts`) sono reali e testati (339 test superati in 24 file), e `tsc --noEmit` è pulito. Non sono test unitari isolati contro interni simulati - `tests/server.test.ts` collega una vera libreria client `mqtt` tramite un vero socket TCP a un vero broker Aedes in esecuzione, ed è così che è stato trovato un vero bug (il passaggio `broker.listen()` di Aedes 1.x saltato, bloccando silenziosamente ogni CONNECT). Il listener MQTT-su-WebSocket e il limite di dimensione del payload funzionano allo stesso modo: reali, opzionali e testati contro il broker. I topic `hydra/swarm/...` sono pubblicati dal bridge MQTT di HYDRA-UMC-SERVER (disattivato di default; il suo `docs/MQTT_BRIDGE.md`) e i topic `hydra/bridges/<name>/...` dai 5 bridge di macchine esterne; `tests/discovery-broker.test.ts` esegue i topic swarm con l'ACL proposta contro un broker reale. L'annuncio mDNS e le configurazioni Home Assistant dei bridge sono reali ma opzionali e disattivate di default (`MQTT_MDNS=1`, `MQTT_HOME_ASSISTANT=1`); sono verificate con un broker reale e una rete simulata, non su una rete reale con multicast né con un Home Assistant reale. Vedi `CHANGELOG.md` per ciò che è stato consegnato esattamente finora.
 
 ---
 
@@ -39,7 +39,7 @@ GPL-3.0-or-later - see LICENSE
 |---|---|
 | Versione | `0.2.6` |
 | Maturità | Funzionale |
-| Test | 330 (`npm test`) |
+| Test | 339 (`npm test`) |
 | Tecnologia | Node.js / TypeScript / Aedes MQTT broker (MQTT 3.1.1) / MQTT over WebSockets (ws) / TLS and mutual TLS (optional) |
 | Destinazione | Il Raspberry Pi CM5 di una cella HYDRA-UMC |
 | Su hardware reale | Non applicabile: nulla qui gira su hardware |
@@ -55,7 +55,7 @@ Ogni riga è una parte di questo repository e il semaforo dice a che punto è og
 | Area | Stato | Cosa significa qui |
 |---|---|---|
 | Software | 🟡 | Funziona per il suo scopo principale; la verifica di onestà di questo README elenca ciò che manca ancora |
-| Test | 🟢 | 330 test automatici, eseguiti a ogni modifica |
+| Test | 🟢 | 339 test automatici, eseguiti a ogni modifica |
 | Hardware reale | ⚪ | Non applicabile: nulla qui gira su hardware |
 | Interfaccia e protocolli | 🟡 | Le rotte o i messaggi offerti sono documentati e provati con un client; non tutti i client li hanno ancora usati |
 | Integrazione | 🟡 | I suoi messaggi e le sue rotte sono verificati rispetto ai contratti condivisi dell'SDK; non ha ancora funzionato insieme all'apparecchiatura reale |
@@ -79,8 +79,8 @@ Implementa lo standard MQTT 3.1.1 (via Aedes, verificato dal vivo - vedi Archite
 * 📏 **Limite sulla dimensione del payload:** Un limite reale e opzionale sulla dimensione del payload di PUBLISH, configurabile tramite `MAX_PAYLOAD_BYTES`. *(implementato)*
 * ⚡ **Supporto Websocket:** MQTT-over-WebSockets per client basati su browser - lo stesso broker, un secondo listener reale e opzionale accanto al TCP semplice esistente (opzione `wsPort` / variabile d'ambiente `MQTT_WS_PORT`, porta predefinita 8083). *(implementato)*
 * ⏳ **Scadenza dei messaggi retained:** Un vero TTL opzionale per i messaggi retained (opzione `retainedTtlMs` / variabile d'ambiente `MQTT_RETAINED_TTL_MS`) - uno stato retained più vecchio del limite viene cancellato attivamente invece di essere consegnato per sempre a ogni futuro sottoscrittore. *(implementato)*
-* 🛡️ **Politica di produzione:** Un avvio in produzione (`NODE_ENV=production`, che il Dockerfile imposta) rifiuta di funzionare senza `MQTT_AUTH_JSON` e `MQTT_ACL_JSON`, con password sotto i 16 caratteri o di esempio, e senza una regola ACL che copra il prefisso di ogni credenziale; `MQTT_ALLOW_ANONYMOUS=1` dice di proposito che è un broker di laboratorio aperto. L'ACL è valutata rispetto all'identità provata dalla credenziale (il suo `clientIdPrefix`), non rispetto al client ID scelto dal client; i messaggi retained scadono dopo 24 ore salvo che `MQTT_RETAINED_TTL_MS` dica altro; `MQTT_BIND_HOST` / `MQTT_METRICS_HOST` scelgono l'interfaccia a cui si legano i listener. Rifiuta anche le credenziali i cui prefissi di client ID si sovrappongono (`MQTT_ALLOW_OVERLAPPING_PREFIXES=1` le accetta). *(implementato)*
-* 🔏 **Busta di comando firmato (opzionale):** Con `MQTT_REQUIRE_COMMAND_ENVELOPE=yes` il broker rifiuta un PUBLISH su `hydra/bridges/<name>/cmd/job` che sia retained, non sia JSON, non sia firmato (senza `issued_at_ms`, `expires_in_ms` o `signature` di 64 cifre), sia scaduto, sia stato emesso nel futuro o viva troppo a lungo, così non raggiunge mai un bridge; la firma la verifica il bridge stesso, che custodisce la chiave. Spento per impostazione predefinita. *(implementato)*
+* 🛡️ **Politica di produzione:** Un avvio in produzione (`NODE_ENV=production`, che il Dockerfile imposta) rifiuta di funzionare senza `MQTT_AUTH_JSON` e `MQTT_ACL_JSON`, con password sotto i 16 caratteri o di esempio, e senza una regola ACL che copra il prefisso di ogni credenziale; `MQTT_ALLOW_ANONYMOUS=1` dice di proposito che è un broker di laboratorio aperto. L'ACL è valutata rispetto all'identità provata dalla credenziale (il suo `clientIdPrefix`), non rispetto al client ID scelto dal client; i comandi retained scadono dopo 24 ore, mentre stato, disponibilità e impostazioni restano (`MQTT_RETAINED_TTL_MS` fa scadere ogni messaggio retained); `MQTT_BIND_HOST` / `MQTT_METRICS_HOST` scelgono l'interfaccia a cui si legano i listener. Rifiuta anche le credenziali i cui prefissi di client ID si sovrappongono (`MQTT_ALLOW_OVERLAPPING_PREFIXES=1` le accetta). *(implementato)*
+* 🔏 **Busta di comando firmato (opzionale):** Con `MQTT_REQUIRE_COMMAND_ENVELOPE=yes` il broker rifiuta un PUBLISH su `hydra/bridges/<name>/cmd/job` che sia retained, non sia JSON, non sia firmato (senza `issued_at_ms`, `expires_in_ms` o `signature` di 64 cifre), sia scaduto, sia stato emesso nel futuro o viva troppo a lungo, così non raggiunge mai un bridge; la firma la verifica il bridge stesso, che custodisce la chiave. Spento per impostazione predefinita. Un comando retained è rifiutato con o senza di essa; `MQTT_COMMAND_ENVELOPE_ALL=yes` chiede la busta a ogni comando che non sia un arresto o una lettura. *(implementato)*
 * 🔐 **TLS fuori dal loopback:** un avvio in produzione rifiuta di partire quando il listener MQTT in chiaro è aperto oltre questa macchina (il default è ogni interfaccia) e TLS non è configurato; collegare a `127.0.0.1` con `MQTT_BIND_HOST`, configurare TLS o accettare di proposito una rete fidata con `MQTT_ALLOW_PLAINTEXT=1`. Ogni avvio avvisa di un listener in chiaro fuori dal loopback. *(implementato)*
 * 🔒 **TLS:** MQTT su TLS reale e opzionale (`MQTT_TLS_CERT` / `MQTT_TLS_KEY`, porta 8883, più WebSocket sicuro con `MQTT_WSS_PORT`) e TLS reciproco opzionale (`MQTT_TLS_CA` con `MQTT_TLS_REQUIRE_CLIENT_CERT=1`). *(implementato)*
 * 🧰 **Password con hash, identità tramite certificato e limiti per client lenti (tutto opzionale):** una password in `MQTT_AUTH_JSON` può essere salvata come `scrypt$...` (si scrive con `npm run hash-password`; le password in chiaro continuano a funzionare e l'hash viene calcolato fuori dal ciclo di eventi); `MQTT_TLS_CERT_IDENTITY=1` (con TLS reciproco) identifica un client tramite il CN del suo certificato verificato, che deve essere prefisso del suo ID client, e applica l'ACL di quel nome senza password; `MQTT_CONNECT_TIMEOUT_MS`, `MQTT_KEEPALIVE_LIMIT_SECONDS` e `MQTT_QUEUE_LIMIT` limitano per quanto tempo e con quanta voracità una connessione può comportarsi prima di essere chiusa. Tutto disattivato per impostazione predefinita. *(implementato)*
@@ -156,7 +156,7 @@ npm start
 
 ## 🧪 Test
 
-330 test automatici si eseguono con `npm test`. Non richiedono hardware né nulla al di fuori di questa macchina.
+339 test automatici si eseguono con `npm test`. Non richiedono hardware né nulla al di fuori di questa macchina.
 
 La CI esegue `HYDRA_UMC_CI=1 python tools/ci_validate.py`, che controlla il manifesto, i documenti, gli otto README e le immagini.
 

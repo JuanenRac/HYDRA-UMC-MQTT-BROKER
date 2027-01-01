@@ -4,17 +4,25 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
-### Fixed
+### Changed
 
-- **A retained global stop is no longer erased after 24 hours:** the safety topics (`hydra/swarm/safety/`) do not expire. `MQTT_RETAINED_TTL_KEEP` changes the list.
+- A retained message on a command topic (`.../cmd/<verb>`) is refused; `MQTT_ALLOW_RETAINED_COMMANDS=1` accepts it.
+- A production start with no `MQTT_RETAINED_TTL_MS` of its own expires only the retained commands, so the state, the availability and the settings of a bridge no longer disappear after 24 hours.
+- The container runs as the `node` user, installs with `npm ci` and uses Node 22, as the workflows do; the build and start scripts use `npm ci`.
 
 ### Added
 
+- `MQTT_COMMAND_ENVELOPE_ALL=yes` asks the signed envelope of every command that is not a stop or a read.
+- The example ACL lets the server send every stop the bridges answer and gives the droid bridge its rule; the topic guide lists `cmd/reset_rearm` and the droid verbs.
 - A screenshot in the README, in the eight languages, from a real run with made-up sample data.
-
 - READMEs: the safety note says which real machines motion commands have moved (a 3D printer and a pick and place machine, not a CNC or a laser).
-
 - README (eight languages): the deployment row says the broker is used for real by its maintainer.
+
+### Fixed
+
+- With a payload limit, an envelope or a retained limit and no ACL, a client could publish under `$SYS/` and disconnect another client.
+- Topics chosen by a client are cleaned before they are written to the log.
+- **A retained global stop is no longer erased after 24 hours:** the safety topics (`hydra/swarm/safety/`) do not expire. `MQTT_RETAINED_TTL_KEEP` changes the list.
 
 ## [0.2.6] - Strict listen port and boundary tests
 
