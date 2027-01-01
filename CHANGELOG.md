@@ -21,6 +21,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- With the command envelope on, an expired `cmd/job` of phase ABORT is passed on to the bridge instead of being refused, and the broker logs it (`AUDIT`); the bridge checks its signature.
 - With a payload limit, an envelope or a retained limit and no ACL, a client could publish under `$SYS/` and disconnect another client.
 - Topics chosen by a client are cleaned before they are written to the log.
 - **A retained global stop is no longer erased after 24 hours:** the safety topics (`hydra/swarm/safety/`) do not expire. `MQTT_RETAINED_TTL_KEEP` changes the list.

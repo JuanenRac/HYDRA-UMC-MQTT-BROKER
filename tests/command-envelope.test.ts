@@ -8,12 +8,12 @@
 // with the option off nothing changes.
 // =============================================================================
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Server } from "node:net";
 import type { Aedes } from "aedes";
 import mqtt, { type MqttClient } from "mqtt";
 import { buildBroker } from "../src/server.js";
-import { commandEnvelopeProblem, isCommandJobTopic } from "../src/commands.js";
+import { commandEnvelopeProblem, isCommandJobTopic, isExpiredAbort } from "../src/commands.js";
 
 const TEST_PORT = 21894;
 const TOPIC = "hydra/bridges/cnc/cmd/job";
@@ -104,6 +104,44 @@ function publish(client: MqttClient, topic: string, payload: string, retain = fa
     client.publish(topic, payload, { qos: 1, retain }, done);
   });
 }
+
+describe("an expired stop", () => {
+  const late = (extra: Record<string, unknown>): string => command({ issued_at_ms: Date.now() - 60_000, expires_in_ms: 1_000, ...extra });
+
+  it("lets an expired ABORT through and nothing else that expired", () => {
+    expect(commandEnvelopeProblem(TOPIC, false, late({ phase: "ABORT" }), Date.now(), {})).toBeNull();
+    expect(commandEnvelopeProblem(TOPIC, false, late({ phase: " abort " }), Date.now(), {})).toBeNull();
+    expect(isExpiredAbort(TOPIC, late({ phase: "ABORT" }), Date.now())).toBe(true);
+    expect(commandEnvelopeProblem(TOPIC, false, late({ phase: "PROCESS" }), Date.now(), {})).toBe("the command has expired");
+    expect(commandEnvelopeProblem("hydra/bridges/cnc/cmd/move", false, late({ phase: "ABORT" }), Date.now(), { allCommands: true })).toBe("the command has expired");
+  });
+
+  it("still refuses an ABORT that is unsigned, badly signed, retained or from the future", () => {
+    expect(commandEnvelopeProblem(TOPIC, false, late({ phase: "ABORT", signature: undefined }), Date.now(), {})).toContain("not signed");
+    expect(commandEnvelopeProblem(TOPIC, false, late({ phase: "ABORT", signature: "bad" }), Date.now(), {})).toContain("not signed");
+    expect(commandEnvelopeProblem(TOPIC, true, late({ phase: "ABORT" }), Date.now(), {})).toContain("retained");
+    expect(commandEnvelopeProblem(TOPIC, false, command({ phase: "ABORT", issued_at_ms: Date.now() + 60_000 }), Date.now(), {})).toContain("future");
+  });
+
+  it("is passed on by the broker and written to its log", async () => {
+    const built = await buildBroker(TEST_PORT, { commandEnvelope: {} });
+    broker = built.broker;
+    server = built.server;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const bridge = await connectClient("bridge-cnc");
+      const seen = await listen(bridge, TOPIC);
+      const sender = await connectClient("sender-late-stop");
+      await publish(sender, TOPIC, late({ job_id: "stop", phase: "ABORT" }));
+      await new Promise((resolve) => setTimeout(resolve, 200));
+
+      expect(seen.map((message) => JSON.parse(message).job_id)).toEqual(["stop"]);
+      expect(warn.mock.calls.flat().join("\n")).toContain("AUDIT expired ABORT");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
 
 describe("the filter over a real broker", () => {
   it("a signed, current command reaches the subscriber; an unsigned one and a retained one do not", async () => {

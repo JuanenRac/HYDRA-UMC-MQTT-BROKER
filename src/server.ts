@@ -38,7 +38,7 @@ import {
 import { DEFAULT_PRODUCTION_RETAINED_TTL_MS, isProduction, openStartWarnings, productionProblems, transportProblems, transportWarnings, safeLogId } from "./security.js";
 import { MetricsRegistry } from "./metrics.js";
 import { BridgeDiscovery, DiscoveryConfigError, loadBonjourPublisher, mdnsServices, parseDiscoveryEnv, startMdns } from "./discovery.js";
-import { type CommandEnvelopeOptions, commandEnvelopeProblem, isCommandTopic, validateCommandEnvelopeOptions } from "./commands.js";
+import { type CommandEnvelopeOptions, commandEnvelopeProblem, isCommandTopic, isExpiredAbort, validateCommandEnvelopeOptions } from "./commands.js";
 import { resolveServicePort } from "./portConfig.js";
 
 // the state in force of a global stop: it is published once, and a bridge that starts days later still has to hear it
@@ -102,7 +102,7 @@ export interface BuildBrokerOptions {
   allowRetainedCommands?: boolean;
   /** Opt-in cap on the number of topics that may hold a retained message. A retained PUBLISH on a topic that holds none yet is refused once the cap is reached; a new value for a topic that already holds one, and a clearing (empty) message, are always accepted. Omitted (the default) means no cap, exactly as before this option existed. */
   retainedMaxTopics?: number;
-  /** Opt-in: a PUBLISH to `hydra/bridges/<name>/cmd/job` must carry the envelope of a signed command (`issued_at_ms`, `expires_in_ms`, a 64-digit `signature`), must be current and must not be retained, or it is refused before any bridge sees it. The broker does not check the signature (the key is shared by the sender and the bridge only; the bridge does), it only stops what is unsigned, expired, future-dated, too long-lived or retained. Omitted (the default) leaves the command topics as they were; `{}` turns it on with the default limits. */
+  /** Opt-in: a PUBLISH to `hydra/bridges/<name>/cmd/job` must carry the envelope of a signed command (`issued_at_ms`, `expires_in_ms`, a 64-digit `signature`), must be current (an expired ABORT excepted, which is logged) and must not be retained, or it is refused before any bridge sees it. The broker does not check the signature (the key is shared by the sender and the bridge only; the bridge does), it only stops what is unsigned, expired, future-dated, too long-lived or retained. Omitted (the default) leaves the command topics as they were; `{}` turns it on with the default limits. */
   commandEnvelope?: CommandEnvelopeOptions;
   /** Opt-in MQTT-over-WebSocket listener, alongside the existing plain-TCP
    * one - this
@@ -410,11 +410,15 @@ export async function buildBroker(
         }
       }
       if (options.commandEnvelope) {
-        const problem = commandEnvelopeProblem(packet.topic, packet.retain === true, packet.payload, Date.now(), options.commandEnvelope);
+        const now = Date.now();
+        const problem = commandEnvelopeProblem(packet.topic, packet.retain === true, packet.payload, now, options.commandEnvelope);
         if (problem !== null) {
           console.warn(`[HYDRA-UMC-MQTT-BROKER] command on '${safeLogId(packet.topic)}' refused: ${problem}`);
           callback(new Error(`command refused: ${problem}`));
           return;
+        }
+        if (isExpiredAbort(packet.topic, packet.payload, now)) {
+          console.warn(`[HYDRA-UMC-MQTT-BROKER] AUDIT expired ABORT on '${safeLogId(packet.topic)}' passed on to the bridge, which checks its signature`);
         }
       }
       if (
