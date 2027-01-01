@@ -6,6 +6,7 @@ All notable changes to this project are documented here.
 
 ### Changed
 
+- `ws`, the library of the MQTT-over-WebSocket listener, is now 8.23.4 or newer.
 - A retained message on a command topic (`.../cmd/<verb>`) is refused; `MQTT_ALLOW_RETAINED_COMMANDS=1` accepts it.
 - A production start with no `MQTT_RETAINED_TTL_MS` of its own expires only the retained commands, so the state, the availability and the settings of a bridge no longer disappear after 24 hours.
 - The container runs as the `node` user, installs with `npm ci` and uses Node 22, as the workflows do; the build and start scripts use `npm ci`.
