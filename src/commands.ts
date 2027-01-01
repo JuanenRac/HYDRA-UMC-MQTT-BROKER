@@ -11,7 +11,9 @@
 // is the single place that checks it. This is the cheap first filter in front
 // of it - an unsigned, expired, future-dated, over-long-lived or retained
 // command never reaches a bridge, and a command that is replayed late by the
-// network is stopped at the door.
+// network is stopped at the door. The one exception is the expiry of a job
+// of phase ABORT: a stop that arrives late can only stop, so it goes on to
+// the bridge (which checks its signature) and the broker logs it.
 // =============================================================================
 
 export interface CommandEnvelopeOptions {
@@ -92,6 +94,23 @@ export function commandEnvelopeProblem(
   const longest = options.maxExpiresInMs ?? DEFAULT_COMMAND_MAX_EXPIRES_IN_MS;
   if ((expires as number) > longest) return `the command asks to stay valid for ${expires} ms; at most ${longest} ms is accepted`;
   if ((issued as number) > nowMs + skew) return "the command was issued in the future: the clock of the sender is off";
-  if (nowMs > (issued as number) + (expires as number)) return "the command has expired";
+  if (nowMs > (issued as number) + (expires as number) && !isAbortJob(topic, body)) return "the command has expired";
   return null;
+}
+
+/** The same rule as the bridges: a `cmd/job` whose phase is ABORT, whatever its case and surrounding blanks. */
+function isAbortJob(topic: string, body: Record<string, unknown>): boolean {
+  return isCommandJobTopic(topic) && typeof body.phase === "string" && body.phase.trim().toUpperCase() === "ABORT";
+}
+
+/** Whether a command that `commandEnvelopeProblem` let through is an ABORT past its expiry, so that the broker can write it to its log. */
+export function isExpiredAbort(topic: string, payload: Buffer | string, nowMs: number): boolean {
+  try {
+    const body = JSON.parse(Buffer.isBuffer(payload) ? payload.toString("utf8") : payload) as Record<string, unknown> | null;
+    if (typeof body !== "object" || body === null) return false;
+    const { issued_at_ms: issued, expires_in_ms: expires } = body;
+    return typeof issued === "number" && typeof expires === "number" && nowMs > issued + expires && isAbortJob(topic, body);
+  } catch {
+    return false;
+  }
 }

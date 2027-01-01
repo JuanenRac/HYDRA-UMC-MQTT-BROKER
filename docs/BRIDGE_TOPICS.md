@@ -75,6 +75,9 @@ expired, that was issued in the future by more than `MQTT_COMMAND_MAX_SKEW_MS` (
 signature: the key is shared by the sender and the bridge only, and the bridge (the shared job intake of the SDK, with signed commands
 switched on in its own service) is the single place that checks it. Off by default.
 
+The one exception to the expiry: a `cmd/job` of phase ABORT that has expired is passed on, because a late stop can only stop. The broker logs a warning
+that starts with `AUDIT`, and the bridge accepts it only with a good signature (and logs it too).
+
 With `MQTT_COMMAND_ENVELOPE_ALL=yes` as well, the same envelope is asked of every other verb of a bridge except the stops and the reads
 (`stop`, `pause`, `feed_hold`, `emergency_stop`, `safe_stop`, `estop`, `hold`, `cancel`, `soft_reset`, `status`, `metrics`, `smema_status`).
 Turn it on only when every publisher signs them.
