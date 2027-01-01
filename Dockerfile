@@ -11,16 +11,16 @@
 # HYDRA-UMC-GATEWAY-INDUSTRIAL's own docker-compose.yml as the "mqtt-broker"
 # service.
 
-FROM node:25-alpine AS build
+FROM node:22-alpine AS build
 WORKDIR /app
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 COPY tsconfig.json ./
 COPY scripts ./scripts
 COPY src ./src
 RUN npm run build
 
-FROM node:25-alpine AS runtime
+FROM node:22-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/dist ./dist
@@ -34,5 +34,7 @@ COPY --from=build /app/package.json /app/package-lock.json ./
 # `npm ci --omit=dev` pattern HYDRA-UMC-OS's own install_server.sh
 # already uses for HYDRA-UMC-SERVER (also esbuild + --packages=external).
 RUN npm ci --omit=dev
+# Not as root. The TLS files an installation mounts have to be readable by this user.
+USER node
 EXPOSE 1883
 CMD ["node", "dist/server.cjs"]

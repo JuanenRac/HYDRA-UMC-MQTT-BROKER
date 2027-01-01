@@ -19,6 +19,8 @@ export interface CommandEnvelopeOptions {
   maxClockSkewMs?: number;
   /** The longest validity (milliseconds) a command may ask for. Omitted means 300000. */
   maxExpiresInMs?: number;
+  /** Ask the envelope of every command verb of a bridge that is not a stop or a read, not only of `cmd/job`. */
+  allCommands?: boolean;
 }
 
 export const DEFAULT_COMMAND_MAX_CLOCK_SKEW_MS = 5_000;
@@ -26,6 +28,23 @@ export const DEFAULT_COMMAND_MAX_EXPIRES_IN_MS = 300_000;
 
 const COMMAND_JOB_TOPIC = /^hydra\/bridges\/[^/+#]+\/cmd\/job$/;
 const SIGNATURE = /^[0-9a-f]{64}$/;
+
+const COMMAND_TOPIC = /^hydra\/(?:.*\/)?cmd\//;
+const BRIDGE_VERB = /^hydra\/bridges\/[^/+#]+\/cmd\/([^/+#]+)$/;
+// A stop must never wait for a signature or a clock, and a read moves nothing.
+const ENVELOPE_EXEMPT_VERBS = new Set(["stop", "pause", "feed_hold", "emergency_stop", "safe_stop", "estop", "hold", "cancel", "soft_reset", "status", "metrics", "smema_status"]);
+
+/** Whether `topic` carries a command (`.../cmd/<verb>`); the answers under `.../result` are not commands. */
+export function isCommandTopic(topic: string): boolean {
+  return COMMAND_TOPIC.test(topic) && !topic.endsWith("/result");
+}
+
+function needsEnvelope(topic: string, options: CommandEnvelopeOptions): boolean {
+  if (isCommandJobTopic(topic)) return true;
+  if (!options.allCommands) return false;
+  const verb = BRIDGE_VERB.exec(topic)?.[1];
+  return verb !== undefined && !ENVELOPE_EXEMPT_VERBS.has(verb);
+}
 
 /** Whether `topic` is the job command topic of a bridge (the topic the envelope is asked for). */
 export function isCommandJobTopic(topic: string): boolean {
@@ -44,8 +63,8 @@ export function validateCommandEnvelopeOptions(options: CommandEnvelopeOptions):
 }
 
 /**
- * Why a PUBLISH to a job command topic must be refused, or `null` when it may go on to the bridge. Anything that is not
- * a job command topic is not judged here.
+ * Why a PUBLISH to a signed command topic must be refused, or `null` when it may go on to the bridge. Only `cmd/job` is judged,
+ * and with `allCommands` every verb that is not a stop or a read.
  */
 export function commandEnvelopeProblem(
   topic: string,
@@ -54,7 +73,7 @@ export function commandEnvelopeProblem(
   nowMs: number,
   options: CommandEnvelopeOptions,
 ): string | null {
-  if (!isCommandJobTopic(topic)) return null;
+  if (!needsEnvelope(topic, options)) return null;
   if (retain) return "a command must not be retained: the broker would replay it at every reconnect";
   let decoded: unknown;
   try {

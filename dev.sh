@@ -17,8 +17,7 @@ echo ""
 echo "========================================"
 echo " Installing dependencies... "
 echo "========================================"
-npm install
-npm install-scripts approve --all
+npm ci
 
 echo "========================================"
 echo " Starting HYDRA-UMC MQTT BROKER (Dev Mode) "

@@ -38,7 +38,7 @@ import {
 import { DEFAULT_PRODUCTION_RETAINED_TTL_MS, isProduction, openStartWarnings, productionProblems, transportProblems, transportWarnings, safeLogId } from "./security.js";
 import { MetricsRegistry } from "./metrics.js";
 import { BridgeDiscovery, DiscoveryConfigError, loadBonjourPublisher, mdnsServices, parseDiscoveryEnv, startMdns } from "./discovery.js";
-import { type CommandEnvelopeOptions, commandEnvelopeProblem, validateCommandEnvelopeOptions } from "./commands.js";
+import { type CommandEnvelopeOptions, commandEnvelopeProblem, isCommandTopic, validateCommandEnvelopeOptions } from "./commands.js";
 import { resolveServicePort } from "./portConfig.js";
 
 // the state in force of a global stop: it is published once, and a bridge that starts days later still has to hear it
@@ -96,6 +96,10 @@ export interface BuildBrokerOptions {
   /** Topic prefixes whose retained message never expires: it is the state in force, and whoever connects later has to receive it. Omitted keeps the safety topics
    * (`hydra/swarm/safety/`), so that a global stop is not forgotten; `[]` expires every topic. */
   retainedTtlKeep?: string[];
+  /** Only the retained messages of the command topics (`.../cmd/...`) expire: the state, the availability and the settings are published once and have to stay. A production start that sets no TTL of its own turns this on. */
+  retainedTtlCommandsOnly?: boolean;
+  /** Accept a retained PUBLISH on a command topic. Off by default: a retained command is handed again to every bridge at each reconnect. */
+  allowRetainedCommands?: boolean;
   /** Opt-in cap on the number of topics that may hold a retained message. A retained PUBLISH on a topic that holds none yet is refused once the cap is reached; a new value for a topic that already holds one, and a clearing (empty) message, are always accepted. Omitted (the default) means no cap, exactly as before this option existed. */
   retainedMaxTopics?: number;
   /** Opt-in: a PUBLISH to `hydra/bridges/<name>/cmd/job` must carry the envelope of a signed command (`issued_at_ms`, `expires_in_ms`, a 64-digit `signature`), must be current and must not be retained, or it is refused before any bridge sees it. The broker does not check the signature (the key is shared by the sender and the bridge only; the bridge does), it only stops what is unsigned, expired, future-dated, too long-lived or retained. Omitted (the default) leaves the command topics as they were; `{}` turns it on with the default limits. */
@@ -375,8 +379,19 @@ export async function buildBroker(
   // (allow everything) unless the caller explicitly provides `acl` and/or
   // `maxPayloadBytes`, so every pre-existing test/behavior against
   // buildBroker(port) with no options is untouched.
-  if (options.acl || options.maxPayloadBytes !== undefined || options.commandEnvelope || options.retainedMaxTopics !== undefined) {
+  // Always set: it replaces Aedes's own hook, so it has to keep that hook's refusal of `$SYS/`.
+  {
     broker.authorizePublish = (client, packet, callback) => {
+      // Aedes acts on what arrives under `$SYS/<id>/new/clients`: a client that could publish there could disconnect another one.
+      if (packet.topic.startsWith("$SYS/")) {
+        callback(new Error("$SYS/ topic is reserved"));
+        return;
+      }
+      if (!options.allowRetainedCommands && packet.retain === true && hasPayload(packet) && isCommandTopic(packet.topic)) {
+        console.warn(`[HYDRA-UMC-MQTT-BROKER] retained command on '${safeLogId(packet.topic)}' refused: it would be replayed at every reconnect`);
+        callback(new Error("a command must not be retained"));
+        return;
+      }
       if (options.maxPayloadBytes !== undefined) {
         const payloadLength = Buffer.isBuffer(packet.payload)
           ? packet.payload.length
@@ -397,7 +412,7 @@ export async function buildBroker(
       if (options.commandEnvelope) {
         const problem = commandEnvelopeProblem(packet.topic, packet.retain === true, packet.payload, Date.now(), options.commandEnvelope);
         if (problem !== null) {
-          console.warn(`[HYDRA-UMC-MQTT-BROKER] command on '${packet.topic}' refused: ${problem}`);
+          console.warn(`[HYDRA-UMC-MQTT-BROKER] command on '${safeLogId(packet.topic)}' refused: ${problem}`);
           callback(new Error(`command refused: ${problem}`));
           return;
         }
@@ -487,7 +502,8 @@ export async function buildBroker(
         // The broker's OWN clearing publish below also has client===null
         // and an empty payload, so it can never re-arm an entry it just
         // expired.
-        if (client && !keep.some((prefix) => packet.topic.startsWith(prefix))) retainedSetAt.set(packet.topic, Date.now());
+        const expires = options.retainedTtlCommandsOnly ? isCommandTopic(packet.topic) : !keep.some((prefix) => packet.topic.startsWith(prefix));
+        if (client && expires) retainedSetAt.set(packet.topic, Date.now());
       } else {
         // Cleared (by a real client, or by this same sweep) - nothing
         // left to expire.
@@ -508,8 +524,8 @@ export async function buildBroker(
         (broker as unknown as { persistence: { storeRetained(packet: unknown): Promise<void> } }).persistence
           .storeRetained({ cmd: "publish", topic, payload: Buffer.alloc(0), qos: 0, retain: true, dup: false })
           .then(
-            () => console.log(`[HYDRA-UMC-MQTT-BROKER] expired retained message on '${topic}' (older than ${ttl}ms)`),
-            (err: Error) => console.error(`[HYDRA-UMC-MQTT-BROKER] failed to expire retained message on '${topic}': ${err.message}`),
+            () => console.log(`[HYDRA-UMC-MQTT-BROKER] expired retained message on '${safeLogId(topic)}' (older than ${ttl}ms)`),
+            (err: Error) => console.error(`[HYDRA-UMC-MQTT-BROKER] failed to expire retained message on '${safeLogId(topic)}': ${err.message}`),
           );
       }
       // A sweep interval longer than the TTL itself would let a message
@@ -526,13 +542,13 @@ export async function buildBroker(
       broker.publish(
         { cmd: "publish", topic: message.topic, payload: Buffer.from(message.payload, "utf8"), qos: 1, retain: true, dup: false },
         (err?: Error) => {
-          if (err) console.error(`[HYDRA-UMC-MQTT-BROKER] Home Assistant config on '${message.topic}' failed: ${err.message}`);
+          if (err) console.error(`[HYDRA-UMC-MQTT-BROKER] Home Assistant config on '${safeLogId(message.topic)}' failed: ${err.message}`);
         },
       );
     });
     broker.on("publish", (packet: AedesPublishPacket, client: Client | null) => {
       if (client && discovery.onPublish(packet.topic, packet.payload)) {
-        console.log(`[HYDRA-UMC-MQTT-BROKER] announced '${packet.topic}' to Home Assistant`);
+        console.log(`[HYDRA-UMC-MQTT-BROKER] announced '${safeLogId(packet.topic)}' to Home Assistant`);
       }
     });
   }
@@ -790,6 +806,19 @@ export function loadBrokerOptionsFromEnv(): BuildBrokerOptions {
     }
     options.commandEnvelope = envelope;
   }
+  const envelopeAll = (process.env.MQTT_COMMAND_ENVELOPE_ALL ?? "").trim().toLowerCase();
+  if (envelopeAll !== "" && !["0", "false", "no", "off", "1", "true", "yes", "on"].includes(envelopeAll)) {
+    console.error(`[HYDRA-UMC-MQTT-BROKER] MQTT_COMMAND_ENVELOPE_ALL must be yes or no, got: ${process.env.MQTT_COMMAND_ENVELOPE_ALL}`);
+    process.exit(1);
+  }
+  if (["1", "true", "yes", "on"].includes(envelopeAll)) {
+    if (!options.commandEnvelope) {
+      console.error("[HYDRA-UMC-MQTT-BROKER] MQTT_COMMAND_ENVELOPE_ALL needs MQTT_REQUIRE_COMMAND_ENVELOPE=yes");
+      process.exit(1);
+    }
+    options.commandEnvelope.allCommands = true;
+  }
+  if ((process.env.MQTT_ALLOW_RETAINED_COMMANDS ?? "").trim() === "1") options.allowRetainedCommands = true;
 
   try {
     const discovery = parseDiscoveryEnv(process.env);
@@ -812,8 +841,10 @@ export function loadBrokerOptionsFromEnv(): BuildBrokerOptions {
     }
     options.retainedTtlMs = retainedTtlMs;
   } else if (isProduction(process.env)) {
-    // A retained command must not be replayed to every future subscriber for ever.
+    // A retained command must not be replayed to every future subscriber for ever. State, availability and settings are published once and stay,
+    // unless the installation says which topics to keep (MQTT_RETAINED_TTL_KEEP), which expires all the others as before.
     options.retainedTtlMs = DEFAULT_PRODUCTION_RETAINED_TTL_MS;
+    if (process.env.MQTT_RETAINED_TTL_KEEP === undefined) options.retainedTtlCommandsOnly = true;
   }
   if (process.env.MQTT_RETAINED_TTL_KEEP !== undefined) {
     options.retainedTtlKeep = process.env.MQTT_RETAINED_TTL_KEEP.split(",")
