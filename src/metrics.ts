@@ -35,6 +35,7 @@ export interface MetricsSnapshot {
   bytesOutTotal: number;
   retainedTopics: number;
   retainedExpiredTotal: number;
+  authFailuresTotal: number;
 }
 
 export class MetricsRegistry {
@@ -44,6 +45,7 @@ export class MetricsRegistry {
   private closedBytesIn = 0;
   private closedBytesOut = 0;
   private retainedExpiredTotal = 0;
+  private authFailuresTotal = 0;
   private retainedTopicsSource: () => number = () => 0;
   // Real per-connection byte counts (Node maintains `bytesRead`/
   // `bytesWritten` on every `net.Socket` automatically) - summed live for
@@ -67,6 +69,11 @@ export class MetricsRegistry {
   /** One PUBLISH or SUBSCRIBE refused by the topic ACL. */
   aclDenied(): void {
     this.aclDeniedTotal += 1;
+  }
+
+  /** One CONNECT refused for its user name and password. */
+  authFailed(): void {
+    this.authFailuresTotal += 1;
   }
 
   /** Where the number of topics that hold a retained message is read from. */
@@ -114,6 +121,7 @@ export class MetricsRegistry {
       bytesOutTotal: this.closedBytesOut + openBytesOut,
       retainedTopics: this.retainedTopicsSource(),
       retainedExpiredTotal: this.retainedExpiredTotal,
+      authFailuresTotal: this.authFailuresTotal,
     };
   }
 
@@ -145,6 +153,9 @@ export class MetricsRegistry {
       "# HELP hydra_mqtt_retained_expired_total Retained messages cleared because they outlived their time to live since startup.",
       "# TYPE hydra_mqtt_retained_expired_total counter",
       `hydra_mqtt_retained_expired_total ${s.retainedExpiredTotal}`,
+      "# HELP hydra_mqtt_auth_failures_total CONNECT attempts refused for their user name and password since startup.",
+      "# TYPE hydra_mqtt_auth_failures_total counter",
+      `hydra_mqtt_auth_failures_total ${s.authFailuresTotal}`,
       "",
     ].join("\n");
   }

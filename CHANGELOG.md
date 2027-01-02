@@ -13,6 +13,9 @@ All notable changes to this project are documented here.
 
 ### Added
 
+- A connection that announces a packet over the limit (`MQTT_MAX_PACKET_BYTES`, 1 MiB by default, 0 off) is closed before the packet is buffered or the client has logged in.
+- After repeated failed logins of one address and user name the next ones are paused (`MQTT_LOGIN_MAX_FAILURES`, 10 by default, 0 off); the metrics count `hydra_mqtt_auth_failures_total`.
+- `MQTT_RETAINED_STATE_FILE` keeps the retained safety topics across a restart. Off by default.
 - `MQTT_COMMAND_ENVELOPE_ALL=yes` asks the signed envelope of every command that is not a stop or a read.
 - The example ACL lets the server send every stop the bridges answer and gives the droid bridge its rule; the topic guide lists `cmd/reset_rearm` and the droid verbs.
 - A screenshot in the README, in the eight languages, from a real run with made-up sample data.
@@ -21,6 +24,7 @@ All notable changes to this project are documented here.
 
 ### Fixed
 
+- The old `scripts/bump-version.mjs` now calls `bump_manifest_version.py`, so there is one versioning rule.
 - With the command envelope on, an expired `cmd/job` of phase ABORT is passed on to the bridge instead of being refused, and the broker logs it (`AUDIT`); the bridge checks its signature.
 - With a payload limit, an envelope or a retained limit and no ACL, a client could publish under `$SYS/` and disconnect another client.
 - Topics chosen by a client are cleaned before they are written to the log.
