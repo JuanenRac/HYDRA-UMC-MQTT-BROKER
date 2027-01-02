@@ -40,6 +40,9 @@ import { MetricsRegistry } from "./metrics.js";
 import { BridgeDiscovery, DiscoveryConfigError, loadBonjourPublisher, mdnsServices, parseDiscoveryEnv, startMdns } from "./discovery.js";
 import { type CommandEnvelopeOptions, commandEnvelopeProblem, isCommandTopic, isExpiredAbort, validateCommandEnvelopeOptions } from "./commands.js";
 import { resolveServicePort } from "./portConfig.js";
+import { DEFAULT_MAX_PACKET_BYTES, PACKET_OVERHEAD_BYTES, limitPacketSize } from "./packetLimit.js";
+import { DEFAULT_LOGIN_MAX_FAILURES, LoginThrottle } from "./loginThrottle.js";
+import { RetainedStore } from "./retainedStore.js";
 
 // the state in force of a global stop: it is published once, and a bridge that starts days later still has to hear it
 const DEFAULT_RETAINED_TTL_KEEP: readonly string[] = ["hydra/swarm/safety/"];
@@ -77,6 +80,12 @@ export interface BuildBrokerOptions {
   /** Real payload size cap in bytes, enforced on PUBLISH. Omitted (the
    * default) means unlimited, exactly as before this option existed. */
   maxPayloadBytes?: number;
+  /** The largest MQTT packet a connection may announce, checked before it is buffered and before the login. Omitted: 1 MiB, or more when `maxPayloadBytes` asks for it; 0 switches the check off. */
+  maxPacketBytes?: number;
+  /** Failed logins of one address and user name before they are paused (the pause doubles up to one minute). Omitted: 10; 0 switches the pause off. */
+  loginMaxFailures?: number;
+  /** A file that keeps the retained messages of the topics that never expire (`retainedTtlKeep`, the safety topics) across a restart. Omitted keeps them in memory only. */
+  retainedStateFile?: string;
   /** Opt-in MQTT CONNECT credentials. When supplied, a client must provide
    * one matching username/password pair before any ACL is evaluated. */
   credentials?: BrokerCredential[];
@@ -287,6 +296,14 @@ export async function buildBroker(
   ) {
     throw new RangeError("retainedMaxTopics must be a positive safe integer");
   }
+  for (const [name, value] of [
+    ["maxPacketBytes", options.maxPacketBytes],
+    ["loginMaxFailures", options.loginMaxFailures],
+  ] as const) {
+    if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
+      throw new RangeError(`${name} must be a whole number, 0 or more`);
+    }
+  }
   if (options.commandEnvelope !== undefined) validateCommandEnvelopeOptions(options.commandEnvelope);
   for (const [name, value] of [
     ["connectTimeoutMs", options.connectTimeoutMs],
@@ -332,6 +349,15 @@ export async function buildBroker(
   // inspection.
   await broker.listen();
 
+  const maxPacketBytes = options.maxPacketBytes ?? Math.max(DEFAULT_MAX_PACKET_BYTES, (options.maxPayloadBytes ?? 0) + PACKET_OVERHEAD_BYTES);
+  const handle = (stream: Duplex): void => {
+    if (maxPacketBytes > 0) {
+      limitPacketSize(stream, maxPacketBytes, () => console.warn(`[HYDRA-UMC-MQTT-BROKER] a connection announced a packet over ${maxPacketBytes} bytes and was closed`));
+    }
+    broker.handle(stream as Parameters<Aedes["handle"]>[0]);
+  };
+  const throttle = options.loginMaxFailures === 0 ? undefined : new LoginThrottle(options.loginMaxFailures ?? DEFAULT_LOGIN_MAX_FAILURES);
+
   const certIdentity = options.tls?.certIdentity === true;
   if (options.credentials || certIdentity) {
     const credentials = options.credentials ?? [];
@@ -361,8 +387,21 @@ export async function buildBroker(
       // privilege user from simply declaring a different, privileged
       // client ID to pass src/acl.ts's own prefix-based rules.
       // The password check of a hashed credential runs in the thread pool, not on the event loop.
+      const conn = (client as unknown as { conn?: { remoteAddress?: string; peerSocket?: { remoteAddress?: string } } } | undefined)?.conn;
+      const key = `${conn?.remoteAddress ?? conn?.peerSocket?.remoteAddress ?? ""}|${username ?? ""}`;
+      if (throttle?.blocked(key)) {
+        metrics.authFailed();
+        reject();
+        return;
+      }
       authenticatedPrefixAsync(credentials, username, password, client?.id).then(
         (principal) => {
+          if (principal === null) {
+            metrics.authFailed();
+            throttle?.failed(key);
+          } else {
+            throttle?.succeeded(key);
+          }
           if (principal !== null) {
             if (client) principals.set(client, principal);
             callback(null, true);
@@ -451,7 +490,7 @@ export async function buildBroker(
     };
   }
 
-  const server = createServer(broker.handle);
+  const server = createServer(handle);
   // Real per-connection byte counts, straight from Node's own `net.Socket`
   // (`bytesRead`/`bytesWritten`) - counts actual wire traffic for the
   // plain-TCP listener, independent of MQTT-level payload sizes.
@@ -487,6 +526,23 @@ export async function buildBroker(
     if (hasPayload(packet)) retainedTopics.add(packet.topic);
     else retainedTopics.delete(packet.topic);
   });
+
+  if (options.retainedStateFile) {
+    const store = new RetainedStore(options.retainedStateFile, (message) => console.error(`[HYDRA-UMC-MQTT-BROKER] ${message}`));
+    const keep = options.retainedTtlKeep ?? DEFAULT_RETAINED_TTL_KEEP;
+    const kept = (topic: string): boolean => keep.some((prefix) => topic.startsWith(prefix));
+    const persistence = (broker as unknown as { persistence: { storeRetained(packet: unknown): Promise<void> } }).persistence;
+    for (const message of store.entries()) {
+      if (!kept(message.topic)) continue;
+      await persistence.storeRetained({ cmd: "publish", ...message, retain: true, dup: false });
+      retainedTopics.add(message.topic);
+    }
+    broker.on("publish", (packet: AedesPublishPacket) => {
+      if (packet.retain && kept(packet.topic)) {
+        store.set(packet.topic, Buffer.isBuffer(packet.payload) ? packet.payload : Buffer.from(String(packet.payload ?? "")), packet.qos);
+      }
+    });
+  }
 
   if (options.retainedTtlMs !== undefined) {
     const ttl = options.retainedTtlMs;
@@ -576,7 +632,7 @@ export async function buildBroker(
       // logging above already covers a WS client exactly like a TCP one,
       // since those are real Aedes-level events, not transport-level.
       stream.on("error", () => undefined);
-      broker.handle(stream);
+      handle(stream);
     });
   }
 
@@ -610,7 +666,7 @@ export async function buildBroker(
       requestCert: options.tls.requireClientCert === true,
       rejectUnauthorized: options.tls.requireClientCert === true,
     };
-    tlsServer = createTlsServer(tlsOptions, broker.handle);
+    tlsServer = createTlsServer(tlsOptions, handle);
     tlsServer.on("secureConnection", (socket) => metrics.trackSocket(socket));
     tlsServer.listen(options.tlsPort ?? DEFAULT_TLS_PORT, host);
     if (options.wssPort !== undefined) {
@@ -712,6 +768,21 @@ export function loadBrokerOptionsFromEnv(): BuildBrokerOptions {
     }
     options.maxPayloadBytes = maxPayloadBytes;
   }
+
+  for (const [name, key] of [
+    ["MQTT_MAX_PACKET_BYTES", "maxPacketBytes"],
+    ["MQTT_LOGIN_MAX_FAILURES", "loginMaxFailures"],
+  ] as const) {
+    const raw = process.env[name];
+    if (!raw) continue;
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value) || value < 0) {
+      console.error(`[HYDRA-UMC-MQTT-BROKER] ${name} must be a whole number, 0 or more, got: ${raw}`);
+      process.exit(1);
+    }
+    options[key] = value;
+  }
+  if (process.env.MQTT_RETAINED_STATE_FILE) options.retainedStateFile = process.env.MQTT_RETAINED_STATE_FILE;
 
   if (process.env.MQTT_WS_PORT) {
     const wsPort = Number(process.env.MQTT_WS_PORT);
