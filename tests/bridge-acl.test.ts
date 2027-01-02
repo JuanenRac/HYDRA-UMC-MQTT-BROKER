@@ -57,6 +57,19 @@ describe("the ACL element of the server in .env.example", () => {
     expect(isPublishAllowed(bridges, "hydra-umc-bridge-droids", "hydra/bridges/droids/cmd/estop/result")).toBe(true);
   });
 
+  it("the example lets every bridge hear the global stop, and none of them announce one", () => {
+    const text = readFileSync(new URL("../.env.example", import.meta.url), "utf-8");
+    const line = text.split(/\r?\n/).find((l) => l.startsWith("# MQTT_ACL_JSON=[{\"clientIdPrefix\":\"hydra-umc-bridge-cnc\""));
+    const bridges = parseAclConfig(line!.slice(line!.indexOf("=") + 1));
+    for (const name of ["amr", "cnc", "droids", "laser", "openpnp", "printer3d", "ros2", "uav"]) {
+      const client = `hydra-umc-bridge-${name}`;
+      expect(isSubscribeAllowed(bridges, client, "hydra/swarm/safety/estop")).toBe(true);
+      expect(isPublishAllowed(bridges, client, "hydra/swarm/safety/estop")).toBe(false);
+      expect(isSubscribeAllowed(bridges, client, "hydra/swarm/safety/#")).toBe(false);
+    }
+    expect(isSubscribeAllowed(bridges, "robot-1", "hydra/swarm/safety/estop")).toBe(false);
+  });
+
   it("cannot publish the job topic, what a bridge says about itself, or any other verb", () => {
     for (const topic of ["hydra/bridges/cnc/cmd/job", "hydra/bridges/cnc/state", "hydra/bridges/cnc/health", "hydra/bridges/cnc/availability",
       "hydra/bridges/cnc/cmd/home", "hydra/swarm/safety/estop"]) {

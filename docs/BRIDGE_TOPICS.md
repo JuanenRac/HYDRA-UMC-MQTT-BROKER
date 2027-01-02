@@ -221,7 +221,11 @@ as `hydra-umc-bridge-printer3d` connect), so `src/acl.ts`
 can scope every bridge to publish only inside its own
 `hydra/bridges/<name>/#` and subscribe only to its own `hydra/bridges/
 <name>/cmd/#` - see `.env.example`'s own `MQTT_ACL_JSON` for a real
-example covering all five.
+example covering six of them.
+
+Every bridge also has to subscribe to `hydra/swarm/safety/estop`, the retained announcement of the global stop of the server: with the ACL on and
+that filter missing, a bridge never hears the stop. The example grants it to the eight bridges (the elements of `amr` and `uav` grant only that; add their own
+topics for the rest). It is read only: no bridge may publish there.
 
 The server needs a rule of its own once the ACL is on: its gateway to the bridges connects with a client ID that starts with `hydra-umc-gateway-`,
 subscribes to `state`, `availability`, `health` and `cmd/+/result` of every bridge, and publishes the default verbs (`status`, `stop`, `pause`,
