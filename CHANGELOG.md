@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.2.7] - Safety topics survive restarts
+
 - READMEs: the number of test files is the current one (30).
 
 ### Fixed
