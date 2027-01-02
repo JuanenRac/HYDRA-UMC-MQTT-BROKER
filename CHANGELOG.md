@@ -4,6 +4,10 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- The access list example of `.env.example` did not let the bridges subscribe to `hydra/swarm/safety/estop`, so with it no bridge heard the global stop. Each of the eight bridges may now subscribe to that topic, and none may publish there. If your own `MQTT_ACL_JSON` was copied from it, add the filter to the `subscribe` of every bridge.
+
 ### Changed
 
 - `ws`, the library of the MQTT-over-WebSocket listener, is now 8.23.4 or newer.
